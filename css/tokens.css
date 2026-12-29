@@ -1,0 +1,12 @@
+/* सारे रंग, आकार और font यहीं से बदलें */
+:root{
+  --bg:#f2f4fa; --surface:#fff; --ink:#1c2340; --muted:#626b89;
+  --brand:#27346b; --on-brand:#fff; --accent:#e59a12; --danger:#b3261e; --line:#c9cfe2;
+  --font:system-ui,"Noto Sans Devanagari",sans-serif;
+  --s1:8px; --s2:16px; --s3:24px; --radius:14px; --tap:44px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#11162a;--surface:#1b2240;--ink:#eceefa;--muted:#a3abc9;--brand:#1b2450;--line:#343e68;--danger:#ff8a80;color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#11162a;--surface:#1b2240;--ink:#eceefa;--muted:#a3abc9;--brand:#1b2450;--line:#343e68;--danger:#ff8a80;color-scheme:dark}

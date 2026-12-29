@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#27346b">
+<title>VM Timeline Notes</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="bar">
+  <button data-action="menu" aria-label="Menu">☰</button>
+  <div class="brand"><h1>VM Timeline Notes</h1><small id="pageName"></small></div>
+  <button data-action="lang" id="langBtn"></button>
+  <button data-action="theme" id="themeBtn">◐</button>
+  <div class="search">
+    <input id="q" type="search" autocomplete="off">
+    <button data-action="filter" id="filterBtn">📅</button>
+  </div>
+  <div id="filters" hidden>
+    <select id="mode"><option value="upto"></option><option value="day"></option><option value="month"></option><option value="range"></option></select>
+    <input id="from" type="date"><input id="to" type="date" hidden>
+    <button data-action="sort" id="sortBtn"></button>
+    <button data-action="clear" id="clearBtn"></button>
+    <select id="color"><option value=""></option><option value="1">🔴</option><option value="2">🟢</option><option value="3">🔵</option></select>
+    <label><input id="all" type="checkbox"> <span id="allLabel"></span></label>
+    <small id="hint"></small>
+  </div>
+</header>
+<aside id="onday"></aside>
+<main id="timeline"></main>
+<pre id="print"></pre>
+<dialog id="sheet"></dialog>
+<div id="scroller" aria-hidden="true" hidden>↕<span id="bubble" hidden></span></div>
+<div id="toast" role="status" hidden></div>
+<button class="fab" data-action="add" id="addBtn">+</button>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
