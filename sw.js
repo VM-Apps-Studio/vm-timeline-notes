@@ -1,5 +1,5 @@
 // पहले network, न मिले तो cache: नया push तुरंत दिखे और offline भी चले
-const CACHE = 'vmtn-v6';
+const CACHE = 'vmtn-v7';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/tokens.css', 'css/app.css', 'js/main.js', 'js/config.js',
   'js/core/actions.js', 'js/core/dom.js', 'js/core/native.js',
   'js/core/ui/components.js', 'js/core/ui/dialogs.js', 'js/core/ui/sheet.js', 'js/core/ui/selectors.js', 'js/core/ui/icons.js',

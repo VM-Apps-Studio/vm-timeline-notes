@@ -24,13 +24,22 @@ function syncThemeColor() {
   if (bar) meta.content = bar;
 }
 
+export function syncSortIcon() {
+  const btn = document.getElementById('sortAlphaBtn');
+  if (!btn) return;
+  const mode = prefs.get('order', 'new');
+  setIcon(btn, mode === 'az' ? 'sortZA' : 'sortAZ', 18);
+  btn.classList.toggle('is-active', mode === 'az' || mode === 'za');
+}
+
 function bindIcons() {
   setIcon(document.querySelector('[data-action="menu"]'), 'menu', 21);
-  setIcon(document.getElementById('searchToggleBtn'), 'search', 19);
-  setIcon(document.getElementById('searchCloseBtn'), 'close', 19);
-  setIcon(document.getElementById('themeBtn'), 'theme', 19);
+  setIcon(document.getElementById('searchToggleBtn'), 'search', 18);
+  setIcon(document.getElementById('searchCloseBtn'), 'close', 18);
+  setIcon(document.getElementById('themeBtn'), 'theme', 18);
   setIcon(document.getElementById('filterBtn'), 'calendar', 18);
   setIcon(document.getElementById('addBtn'), 'plus', 26);
+  syncSortIcon();
 }
 
 // Android WebView और मोबाइल ब्राउज़र में कीबोर्ड के ठीक ऊपर टूलबार चिपकाने के लिए visualViewport सिंक
@@ -76,6 +85,10 @@ register({
   format: applyFormat,
   openSearch,
   closeSearch,
+  sortAlpha() {
+    actions.sortAlpha();
+    syncSortIcon();
+  },
   // खोजते समय खुली कड़ी save होकर सिमटती है
   ...bindPanel(() => (state.openId ? close() : refresh())),
   prev: () => jump(-1),

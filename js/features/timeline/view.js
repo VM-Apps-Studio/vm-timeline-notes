@@ -27,14 +27,30 @@ export function showToast(message, act) {
 export const stampText = ts => { const p = formatParts(ts); return `${p.date}, ${p.time}`; };
 const stamp = text => el('div', { className: 'stamp', textContent: text });
 
+function applyNoteTint(node, entry) {
+  if (!node) return;
+  if (entry.customColor && /^#[0-9a-fA-F]{6}$/.test(entry.customColor)) {
+    node.classList.add('has-tint');
+    node.style.setProperty('--note-tint', entry.customColor);
+  } else {
+    node.style.removeProperty('--note-tint');
+    node.classList.toggle('has-tint', Boolean(entry.color));
+  }
+}
+
 function renderFocusEditor(entry, onEdit, outIds, search) {
   const host = document.getElementById('focusEditor');
   if (!entry) {
     host.hidden = true;
+    host.className = 'focus-editor';
+    host.style.removeProperty('--note-tint');
     host.replaceChildren();
     document.body.classList.remove('editing');
     return;
   }
+
+  host.className = `focus-editor c${entry.color || 0}`;
+  applyNoteTint(host, entry);
 
   const readOnly = Boolean(page(entry.pageId)?.locked);
   const metaText = `${stampText(entry.createdAt)}`;
@@ -97,13 +113,11 @@ function renderFocusEditor(entry, onEdit, outIds, search) {
     return [label, box];
   }).filter(Boolean);
 
-  const accentStrip = entry.color ? el('div', { className: `focus-color-bar c${entry.color}` }) : null;
   const tagsRow = (entry.tags || []).length
     ? el('div', { className: 'focus-tags' }, ...entry.tags.map(tag => el('span', { className: 'focus-tag', textContent: `#${tag}` })))
     : null;
 
   const body = el('div', { className: 'focus-body' },
-    accentStrip,
     heading,
     tagsRow,
     ...sections.slice(0, readOnly && draft ? -2 : undefined)
@@ -144,8 +158,10 @@ function card({ entry, count }) {
   });
   setIcon(moreBtn, 'moreH', 18);
 
-  return el('article', { className: `entry c${entry.color || 0}`, 'data-entry': entry.id, 'data-date': date },
-    el('div', { className: 'card card-row' }, head, moreBtn));
+  const cardEl = el('div', { className: 'card card-row' }, head, moreBtn);
+  applyNoteTint(cardEl, entry);
+
+  return el('article', { className: `entry c${entry.color || 0}`, 'data-entry': entry.id, 'data-date': date }, cardEl);
 }
 
 export function render(rows, state, onEdit, search) {

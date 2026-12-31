@@ -22,10 +22,17 @@ const locked = id => Boolean(page(id)?.locked);
 const onPage = () => pageEntries(state.entries, currentId());
 const order = () => prefs.get('order', 'new');
 
+function sortList(list) {
+  const mode = order();
+  if (mode === 'az') return list.sort((a, b) => (headingOf(a) || '').localeCompare(headingOf(b) || ''));
+  if (mode === 'za') return list.sort((a, b) => (headingOf(b) || '').localeCompare(headingOf(a) || ''));
+  if (mode === 'old') return list.sort((a, b) => a.createdAt - b.createdAt);
+  return list.sort((a, b) => b.createdAt - a.createdAt);
+}
+
 export function refresh() {
   const searching = isSearching();
-  const list = (searching && query.all ? alive() : onPage())
-    .sort((a, b) => order() === 'new' ? b.createdAt - a.createdAt : a.createdAt - b.createdAt);
+  const list = sortList(searching && query.all ? alive() : onPage());
   const rows = searching ? searchEntries(list, query, state.openId) : list.map(entry => ({ entry }));
   document.getElementById('pageName').textContent = page(currentId()).name + (locked(currentId()) ? ' 🔒' : '');
   document.getElementById('addBtn').hidden = locked(currentId());
@@ -123,15 +130,28 @@ function noteMenu(id) {
   state.menuId = eid;
   const readOnly = locked(entry.pageId);
   const logRows = [...(entry.log || [])].reverse().map(e => el('li', { textContent: `${t(e.type)}: ${stampText(e.at)}` }));
+
+  const picker = el('input', {
+    type: 'color',
+    className: 'custom-color-picker',
+    value: entry.customColor || '#4D9EFF',
+    'aria-label': t('color')
+  });
+  picker.onchange = async () => {
+    await changeById(eid, () => ({ color: 0, customColor: picker.value }));
+    if (isSheetOpen()) noteMenu(eid);
+  };
+
   openSheet(headingOf(entry) || t('more'),
     readOnly ? null : vmSectionCard(
       el('p', { className: 'vm-muted', textContent: t('color') }),
       vmActionRow(
-        ...[0, 1, 2, 3].map(n => vmButton('', 'color', String(n), {
+        ...[0, 1, 2, 3, 4, 5].map(n => vmButton('', 'color', String(n), {
           variant: 'plain',
-          className: `dot c${n}${(entry.color || 0) === n ? ' dot-active' : ''}`,
+          className: `dot c${n}${!entry.customColor && (entry.color || 0) === n ? ' dot-active' : ''}`,
           ariaLabel: `${t('color')} ${n}`
-        }))
+        })),
+        picker
       )
     ),
     vmSectionCard(
@@ -221,6 +241,12 @@ export const actions = {
     return history.state?.open ? history.back() : close();
   },
   noteMenu,
+  sortAlpha() {
+    const cur = order();
+    const next = cur === 'az' ? 'za' : cur === 'za' ? 'new' : 'az';
+    prefs.set('order', next);
+    refresh();
+  },
   async section() {
     const entry = find(state.openId);
     if (!entry) return;
@@ -263,7 +289,7 @@ export const actions = {
     if (isSheetOpen()) noteMenu(id);
   },
   async color(n) {
-    await changeById(state.menuId, () => ({ color: Number(n) }));
+    await changeById(state.menuId, () => ({ color: Number(n), customColor: '' }));
     if (isSheetOpen()) noteMenu(state.menuId);
   },
   async tags(id) {

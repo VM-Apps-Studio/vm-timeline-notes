@@ -222,3 +222,15 @@
   --vm-tc-purple: #B5A3FF;
   --vm-tc-muted: #9FA4AE;
 }
+
+/* v1.5.0 — Harmonious Full-Panel Note Tint Tokens (Light / Dark Eye-Soothing Pastels) */
+:root {
+  --vm-c4: #D97706;
+  --vm-c5: #7C5CFA;
+  --vm-note-tint-alpha: 12%;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --vm-note-tint-alpha: 16%; }
+}
+:root[data-theme="dark"],
+:root[data-theme="amoled"] { --vm-note-tint-alpha: 16%; }

@@ -10,54 +10,88 @@ function list(check) {
   else if (ul.classList.contains('check') === check) exec('insertUnorderedList');
   else ul.classList.toggle('check', check);
 }
+// Safely wraps text selections even across nested inline tags (<b>, <i>, <u>, etc.)
 function wrapSelection(createEl) {
   const sel = getSelection();
-  const range = sel?.rangeCount && sel.getRangeAt(0);
+  if (!sel || !sel.rangeCount) return false;
+  const range = sel.getRangeAt(0);
   const box = at('.rich');
-  if (!range || range.collapsed || !box) return false;
+  if (range.collapsed || !box) return false;
+
   const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
-  const nodes = [];
-  while (walker.nextNode()) if (range.intersectsNode(walker.currentNode)) nodes.push(walker.currentNode);
-  const { startContainer, startOffset, endContainer, endOffset } = range;
-  for (const node of nodes) {
-    const part = document.createRange();
-    part.setStart(node, node === startContainer ? startOffset : 0);
-    part.setEnd(node, node === endContainer ? endOffset : node.length);
-    if (!part.collapsed) part.surroundContents(createEl());
+  const textNodes = [];
+  while (walker.nextNode()) {
+    if (range.intersectsNode(walker.currentNode)) textNodes.push(walker.currentNode);
   }
-  return true;
+  if (!textNodes.length) return false;
+
+  const { startContainer, startOffset, endContainer, endOffset } = range;
+  let lastWrapped = null;
+  for (const node of textNodes) {
+    const start = node === startContainer ? startOffset : 0;
+    const end = node === endContainer ? endOffset : node.length;
+    if (end <= start) continue;
+
+    const part = document.createRange();
+    part.setStart(node, start);
+    part.setEnd(node, end);
+    const wrapper = createEl();
+    try {
+      wrapper.appendChild(part.extractContents());
+      part.insertNode(wrapper);
+      lastWrapped = wrapper;
+    } catch {
+      // Fallback if browser blocks partial split
+      continue;
+    }
+  }
+  if (lastWrapped) {
+    sel.removeAllRanges();
+    const after = document.createRange();
+    after.selectNodeContents(lastWrapped);
+    sel.addRange(after);
+  }
+  return Boolean(lastWrapped);
 }
+
 function highlight() {
   const mark = at('mark');
   if (mark) return mark.replaceWith(...mark.childNodes);
   wrapSelection(() => document.createElement('mark'));
 }
+
 export function applyTextColor(color) {
   const existing = at('span[data-color]');
   if (!color) {
     if (existing) existing.replaceWith(...existing.childNodes);
     return;
   }
-  if (existing) {
+  if (existing && getSelection()?.isCollapsed) {
     existing.setAttribute('data-color', color);
     return;
   }
-  wrapSelection(() => {
+  const wrapped = wrapSelection(() => {
     const span = document.createElement('span');
     span.setAttribute('data-color', color);
     return span;
   });
+  if (!wrapped && existing) existing.setAttribute('data-color', color);
 }
 
-export const FORMATS = [
+export const FORMAT_ROW_1 = [
   { id: 'undoEdit', label: '↶', run: () => exec('undo'), icon: 'undo' },
   { id: 'redoEdit', label: '↷', run: () => exec('redo'), icon: 'redo' },
   { id: 'bold', label: 'B', run: () => exec('bold'), active: () => document.queryCommandState?.('bold') },
   { id: 'italic', label: 'I', run: () => exec('italic'), icon: 'italic', active: () => document.queryCommandState?.('italic') },
   { id: 'underline', label: 'U', run: () => exec('underline'), icon: 'underline', active: () => document.queryCommandState?.('underline') },
   { id: 'heading', label: 'H', run: () => exec('formatBlock', at('h3') ? 'div' : 'h3'), active: () => Boolean(at('h3')) },
-  { id: 'bullets', label: '•', run: () => list(false), icon: 'bullets', active: () => { const ul = at('ul'); return Boolean(ul && !ul.classList.contains('check')); } },
-  { id: 'numbers', label: '1.', run: () => exec('insertOrderedList'), icon: 'numbers', active: () => Boolean(at('ol')) },
-  { id: 'check', label: '☑', run: () => list(true), icon: 'check', active: () => Boolean(at('ul.check')) },
   { id: 'highlight', label: '🖍', run: highlight, icon: 'highlight', active: () => Boolean(at('mark')) }
 ];
+
+export const FORMAT_ROW_2 = [
+  { id: 'bullets', label: '•', run: () => list(false), icon: 'bullets', active: () => { const ul = at('ul'); return Boolean(ul && !ul.classList.contains('check')); } },
+  { id: 'numbers', label: '1.', run: () => exec('insertOrderedList'), icon: 'numbers', active: () => Boolean(at('ol')) },
+  { id: 'check', label: '☑', run: () => list(true), icon: 'check', active: () => Boolean(at('ul.check')) }
+];
+
+export const FORMATS = [...FORMAT_ROW_1, ...FORMAT_ROW_2];

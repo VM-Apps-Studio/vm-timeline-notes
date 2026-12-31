@@ -13,8 +13,12 @@ const PATHS = {
   moreH: '<circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
-  undo: '<path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>',
-  redo: '<path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/>',
+  // Standard curved Material-style Undo / Redo arc icons
+  undo: '<path d="M7 9H4V6"/><path d="M4 9a8.5 8.5 0 1 1 2.2 6.4"/>',
+  redo: '<path d="M17 9h3V6"/><path d="M20 9a8.5 8.5 0 1 0-2.2 6.4"/>',
+  // Standard A-Z / Z-A sort toggle icon
+  sortAZ: '<path d="M7 4v16M4 17l3 3 3-3M14 9l2.5-5L19 9M14.7 7.6h3.6M14 14h5l-5 6h5"/>',
+  sortZA: '<path d="M7 20V4M4 7l3-3 3 3M14 4h5l-5 6h5M14 20l2.5-5 2.5 5M14.7 18.6h3.6"/>',
   italic: '<path d="M14 4h-3m3 0l-4 16m0 0H7m3 0h3"/>',
   underline: '<path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14"/>',
   palette: '<circle cx="12" cy="12" r="8"/><path d="M9 15l3-7 3 7M10 13h4"/>',

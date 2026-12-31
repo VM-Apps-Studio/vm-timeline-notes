@@ -16,6 +16,7 @@
   <div class="brand"><h1>VM Timeline Notes</h1><small id="pageName"></small></div>
   <div class="bar-actions">
     <button data-action="openSearch" id="searchToggleBtn" class="bar-icon-btn" aria-label="Search"></button>
+    <button data-action="sortAlpha" id="sortAlphaBtn" class="bar-icon-btn" aria-label="Sort A-Z"></button>
     <button data-action="filter" id="filterBtn" class="bar-icon-btn"></button>
     <button data-action="lang" id="langBtn" class="vm-lang-btn"></button>
     <button data-action="theme" id="themeBtn" class="bar-icon-btn"></button>
@@ -29,8 +30,8 @@
     <input id="from" type="date"><input id="to" type="date" hidden>
     <button data-action="sort" id="sortBtn"></button>
     <button data-action="clear" id="clearBtn"></button>
-    <select id="color"><option value=""></option><option value="1">●</option><option value="2">●</option><option value="3">●</option></select>
-    <label><input id="all" type="checkbox"> <span id="allLabel"></span></label>
+    <select id="color"><option value=""></option><option value="1">●</option><option value="2">●</option><option value="3">●</option><option value="4">●</option><option value="5">●</option></select>
+    <label class="filter-check"><input id="all" type="checkbox"> <span id="allLabel"></span></label>
     <small id="hint"></small>
   </div>
 </header>

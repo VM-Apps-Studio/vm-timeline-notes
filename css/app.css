@@ -775,3 +775,115 @@ main { padding: var(--vm-space-3) var(--vm-space-3); }
 .tc-purple { background: var(--vm-tc-purple); border-color: transparent; }
 .tc-muted { background: var(--vm-tc-muted); border-color: transparent; }
 .focus-tool-btn.is-active { background: var(--vm-selected-pill-bg); color: var(--vm-primary); }
+
+/* v1.5.0 — Hairline Timeline Dots, Full-Panel Soft Tints (no left stripe), Custom Color Picker, Fixed Checkbox & 2-Row Symbolic Toolbar */
+main { padding: 10px 10px; }
+.month { margin: var(--vm-space-4) 0 6px 18px; }
+.entry { padding: 0 0 8px 18px; }
+.entry::before { left: 5px; border-left: 1.5px solid var(--vm-line); }
+.entry::after {
+  left: 2px;
+  top: 22px;
+  width: 7px;
+  height: 7px;
+  border: 0;
+  background: var(--vm-primary);
+  opacity: 0.72;
+}
+
+/* Remove harsh thick left border stripe & replace with soft whole-panel tint */
+.c1 .card, .c2 .card, .c3 .card, .c4 .card, .c5 .card { border-left: 0; }
+.c1 { --note-tint: var(--vm-c1); }
+.c2 { --note-tint: var(--vm-c2); }
+.c3 { --note-tint: var(--vm-c3); }
+.c4 { --note-tint: var(--vm-c4); }
+.c5 { --note-tint: var(--vm-c5); }
+.card.has-tint {
+  background: color-mix(in srgb, var(--note-tint) var(--vm-note-tint-alpha), var(--vm-card));
+}
+.focus-editor.has-tint,
+.focus-editor.has-tint .focus-bar {
+  background: color-mix(in srgb, var(--note-tint) var(--vm-note-tint-alpha), var(--vm-bg));
+}
+.focus-editor.has-tint .focus-toolbar-2row {
+  background: color-mix(in srgb, var(--note-tint) var(--vm-note-tint-alpha), var(--vm-card));
+}
+
+button.dot.c4 { background: var(--vm-c4); }
+button.dot.c5 { background: var(--vm-c5); }
+.custom-color-picker {
+  width: var(--vm-h-chip);
+  height: var(--vm-h-chip);
+  padding: 0;
+  border: 2px solid var(--vm-line);
+  border-radius: var(--vm-radius-pill);
+  background: transparent;
+  cursor: pointer;
+  overflow: hidden;
+}
+.custom-color-picker::-webkit-color-swatch-wrapper { padding: 0; }
+.custom-color-picker::-webkit-color-swatch { border: 0; border-radius: var(--vm-radius-pill); }
+
+/* Fix All Pages Checkbox inside Filter Panel */
+#filters input[type="checkbox"] {
+  min-height: 18px;
+  min-width: 18px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  margin: 0;
+  box-shadow: none;
+  accent-color: var(--vm-primary);
+}
+.filter-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: var(--vm-text-label);
+  color: var(--vm-on-bar);
+  padding: 0 4px;
+}
+
+/* Active Header Sort Button */
+.bar-icon-btn.is-active {
+  background: var(--vm-selected-pill-bg);
+  color: var(--vm-on-bar);
+}
+
+/* Clean 2-Row Compact Symbolic Toolbar (Zero Hidden Off-Screen Buttons) */
+.focus-toolbar-2row {
+  background: var(--vm-card);
+  border-top: var(--vm-border-w) solid var(--vm-divider);
+  padding: 4px var(--vm-space-2) 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.focus-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+}
+.focus-toolbar-row--split {
+  justify-content: space-between;
+}
+.focus-tool-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.focus-toolbar-2row .focus-tool-btn {
+  flex: 1;
+  min-width: 36px;
+  min-height: var(--vm-h-pill);
+  height: var(--vm-h-pill);
+  padding: 0 8px;
+}
+.focus-toolbar-row--split .focus-tool-btn {
+  flex: 0 0 auto;
+}
+.focus-toolbar-2row .focus-tool-pill {
+  padding: 0 14px;
+}
