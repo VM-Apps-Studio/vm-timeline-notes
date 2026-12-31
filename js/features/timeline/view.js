@@ -1,6 +1,7 @@
 import { CONFIG } from '../../config.js';
 import { el } from '../../core/dom.js';
-import { vmButton, vmChip, vmInput } from '../../core/ui/components.js';
+import { vmButton, vmInput } from '../../core/ui/components.js';
+import { setIcon } from '../../core/ui/icons.js';
 import { headingOf, formatParts, createBlock, sameDay } from '../../domain/entry.js';
 import { t } from '../../i18n/index.js';
 import { highlight } from '../search/highlight.js';
@@ -10,7 +11,7 @@ import { richBox, toolbar } from '../editor/editor.js';
 
 let toastTimer;
 export function setStatus(text) {
-  const node = document.querySelector('.status');
+  const node = document.querySelector('#focusEditor .status');
   if (node) node.textContent = text;
 }
 export function showToast(message, act) {
@@ -23,24 +24,64 @@ export function showToast(message, act) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toast.hidden = true; }, CONFIG.undoMs);
 }
-const stampText = ts => { const p = formatParts(ts); return `${p.date}, ${p.time}`; };
+export const stampText = ts => { const p = formatParts(ts); return `${p.date}, ${p.time}`; };
 const stamp = text => el('div', { className: 'stamp', textContent: text });
 
-function accessLog(entry) {
-  const rows = [...(entry.log || [])].reverse().map(e => el('li', { textContent: `${t(e.type)}: ${stampText(e.at)}` }));
-  return el('details', { className: 'log' }, el('summary', { textContent: t('log') }),
-    el('ul', {}, ...rows, el('li', { textContent: `${t('created')}: ${stampText(entry.createdAt)}` })));
-}
-function editor(entry, title, onEdit, outIds) {
-  const heading = vmInput({ value: entry.customTitle, placeholder: t('title'), 'aria-label': t('title') });
-  const update = change => { onEdit(entry, change); title.textContent = headingOf(entry) || t('untitled'); };
+function renderFocusEditor(entry, onEdit, outIds, search) {
+  const host = document.getElementById('focusEditor');
+  if (!entry) {
+    host.hidden = true;
+    host.replaceChildren();
+    document.body.classList.remove('editing');
+    return;
+  }
+
+  const readOnly = Boolean(page(entry.pageId)?.locked);
+  const metaText = `${stampText(entry.createdAt)}`;
+  const statusNode = el('span', { className: 'status', role: 'status', textContent: '' });
+
+  const backBtn = vmButton('', 'closeEditor', '', { variant: 'icon', ariaLabel: t('back') });
+  setIcon(backBtn, 'back', 22);
+
+  const pinBtn = vmButton('', 'pin', '', {
+    variant: 'icon',
+    className: entry.pinned ? 'focus-pin-on' : '',
+    ariaLabel: t(entry.pinned ? 'unpin' : 'pin')
+  });
+  setIcon(pinBtn, entry.pinned ? 'pinFilled' : 'pin', 19);
+
+  const shareBtn = vmButton('', 'share', '', { variant: 'icon', ariaLabel: t('share') });
+  setIcon(shareBtn, 'share', 19);
+
+  const moreBtn = vmButton('', 'noteMenu', '', { variant: 'icon', ariaLabel: t('more') });
+  setIcon(moreBtn, 'more', 20);
+
+  const topBar = el('header', { className: 'focus-bar' },
+    backBtn,
+    el('div', { className: 'focus-meta' },
+      el('span', { className: 'focus-date', textContent: metaText }),
+      statusNode
+    ),
+    el('div', { className: 'focus-bar-actions' },
+      readOnly ? null : pinBtn,
+      shareBtn,
+      readOnly ? null : moreBtn
+    )
+  );
+
+  const heading = vmInput({
+    className: 'focus-title',
+    value: entry.customTitle,
+    placeholder: t('title'),
+    'aria-label': t('title')
+  });
+  heading.disabled = readOnly;
+  const update = change => onEdit(entry, change);
   heading.oninput = () => update(e => { e.customTitle = heading.value; });
 
   const last = entry.blocks.at(-1);
   // पुराने दिन की कड़ी: नीचे "आज" का खाली हिस्सा, लिखने पर ही बनेगा
   const draft = last.text.trim() && !sameDay(last.createdAt, Date.now());
-  const readOnly = Boolean(page(entry.pageId)?.locked);
-  heading.disabled = readOnly;
   const sections = [...entry.blocks, ...(draft ? [null] : [])].flatMap(block => {
     const label = entry.blocks.length > 1 || draft ? stamp(block ? stampText(block.createdAt) : t('today')) : null;
     let current = block;
@@ -56,30 +97,48 @@ function editor(entry, title, onEdit, outIds) {
     return [label, box];
   }).filter(Boolean);
 
-  if (readOnly) return el('div', { className: 'editor' }, heading, ...sections.slice(0, draft ? -2 : undefined), accessLog(entry));
-  const extras = el('div', { className: 'extras' },
-    vmChip(t(entry.pinned ? 'unpin' : 'pin'), 'pin', '', { selected: Boolean(entry.pinned) }),
-    vmChip(t('tags'), 'tags', '', { utility: true }),
-    vmChip(t('move'), 'moveMenu', '', { utility: true }),
-    vmChip(t('share'), 'share', '', { utility: true }),
-    ...[0, 1, 2, 3].map(n => vmButton('', 'color', String(n), { variant: 'plain', className: `dot c${n}`, ariaLabel: `${t('color')} ${n}` }))
+  const accentStrip = entry.color ? el('div', { className: `focus-color-bar c${entry.color}` }) : null;
+  const tagsRow = (entry.tags || []).length
+    ? el('div', { className: 'focus-tags' }, ...entry.tags.map(tag => el('span', { className: 'focus-tag', textContent: `#${tag}` })))
+    : null;
+
+  const body = el('div', { className: 'focus-body' },
+    accentStrip,
+    heading,
+    tagsRow,
+    ...sections.slice(0, readOnly && draft ? -2 : undefined)
   );
-  return el('div', { className: 'editor' }, heading, ...sections, toolbar(), extras, accessLog(entry),
-    el('div', { className: 'foot' },
-      vmButton(t('addSection'), 'section', '', { variant: 'ghost' }),
-      el('span', { className: 'status', role: 'status' }),
-      vmButton(t('del'), 'delete', entry.id, { variant: 'danger' })));
+
+  const bar = readOnly ? null : toolbar({ showAddSection: true });
+  host.replaceChildren(topBar, body, bar);
+  host.hidden = false;
+  document.body.classList.add('editing');
+
+  const found = highlight(search ? search.q : '');
+  if (found) {
+    const prevBtn = vmButton('', 'prev', '', { variant: 'icon', ariaLabel: t('prev') });
+    setIcon(prevBtn, 'arrowUp', 18);
+    const nextBtn = vmButton('', 'next', '', { variant: 'icon', ariaLabel: t('next') });
+    setIcon(nextBtn, 'arrowDown', 18);
+    body.prepend(el('div', { className: 'jump' },
+      el('span', { textContent: `${found} ${t('matches')}` }),
+      prevBtn,
+      nextBtn
+    ));
+  }
 }
-function card({ entry, count, outIds }, open, onEdit) {
+
+function card({ entry, count }) {
   const { date, time } = formatParts(entry.createdAt);
   const title = el('span', { className: 'title', textContent: headingOf(entry) || t('untitled') });
-  const head = el('button', { className: 'head', 'data-action': 'toggle', 'data-id': entry.id, 'aria-expanded': String(open) },
+  const head = el('button', { className: 'head', 'data-action': 'toggle', 'data-id': entry.id, 'aria-expanded': 'false' },
     title, el('span', { className: 'when', textContent: [`${date}, ${time}`, ...(entry.tags || []).map(x => '#' + x),
       isSearching() && query.all ? page(entry.pageId)?.name : ''].filter(Boolean).join('  ') }),
     count === null || count === undefined ? null : el('span', { className: 'count', textContent: String(count), 'aria-label': `${count} ${t('matches')}` }));
-  return el('article', { className: `entry c${entry.color || 0}${open ? ' open' : ''}`, 'data-entry': entry.id, 'data-date': date },
-    el('div', { className: 'card' }, head, open ? editor(entry, title, onEdit, outIds) : null));
+  return el('article', { className: `entry c${entry.color || 0}`, 'data-entry': entry.id, 'data-date': date },
+    el('div', { className: 'card' }, head));
 }
+
 export function render(rows, state, onEdit, search) {
   const root = document.getElementById('timeline');
   const { openId, closed } = state;
@@ -87,7 +146,9 @@ export function render(rows, state, onEdit, search) {
   const nodes = [];
   if (search) nodes.push(el('p', { className: 'summary', role: 'status', textContent: `${rows.length} ${t('results')}` }));
   const groups = new Map();
+  let activeRow = null;
   for (const row of rows) {
+    if (row.entry.id === openId) activeRow = row;
     const key = !byMonth ? '' : row.entry.pinned && !search ? t('pinned') : formatParts(row.entry.createdAt).month;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(row);
@@ -98,13 +159,11 @@ export function render(rows, state, onEdit, search) {
     if (key) nodes.push(vmButton(`${hidden ? '▸' : '▾'} ${key} (${groups.get(key).length})`, 'month', key, {
       variant: 'plain', className: 'month', ariaExpanded: !hidden
     }));
-    if (!hidden) nodes.push(...groups.get(key).map(row => card(row, row.entry.id === openId, onEdit)));
+    if (!hidden) nodes.push(...groups.get(key).map(row => card(row)));
   }
   if (!rows.length) nodes.push(el('p', { className: 'empty', textContent: t(search ? 'noMatch' : 'empty') }));
   root.replaceChildren(...nodes);
-  const found = highlight(search && openId ? search.q : '');
-  if (found) root.querySelector('.entry.open .editor').prepend(el('div', { className: 'jump' },
-    el('span', { textContent: `${found} ${t('matches')}` }),
-    vmButton('↑', 'prev', '', { variant: 'icon', ariaLabel: t('prev') }),
-    vmButton('↓', 'next', '', { variant: 'icon', ariaLabel: t('next') })));
+
+  // Full-width Focus Editor open / close
+  renderFocusEditor(activeRow?.entry || null, onEdit, activeRow?.outIds || null, search);
 }

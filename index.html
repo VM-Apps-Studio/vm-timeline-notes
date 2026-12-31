@@ -12,32 +12,33 @@
 </head>
 <body>
 <header class="bar">
-  <button data-action="menu" aria-label="Menu">☰</button>
+  <button data-action="menu" aria-label="Menu"></button>
   <div class="brand"><h1>VM Timeline Notes</h1><small id="pageName"></small></div>
-  <button data-action="lang" id="langBtn"></button>
-  <button data-action="theme" id="themeBtn">◐</button>
+  <button data-action="lang" id="langBtn" class="vm-lang-btn"></button>
+  <button data-action="theme" id="themeBtn"></button>
   <div class="search">
     <input id="q" type="search" autocomplete="off">
-    <button data-action="filter" id="filterBtn">📅</button>
+    <button data-action="filter" id="filterBtn"></button>
   </div>
   <div id="filters" hidden>
     <select id="mode"><option value="upto"></option><option value="day"></option><option value="month"></option><option value="range"></option></select>
     <input id="from" type="date"><input id="to" type="date" hidden>
     <button data-action="sort" id="sortBtn"></button>
     <button data-action="clear" id="clearBtn"></button>
-    <select id="color"><option value=""></option><option value="1">🔴</option><option value="2">🟢</option><option value="3">🔵</option></select>
+    <select id="color"><option value=""></option><option value="1">●</option><option value="2">●</option><option value="3">●</option></select>
     <label><input id="all" type="checkbox"> <span id="allLabel"></span></label>
     <small id="hint"></small>
   </div>
 </header>
 <aside id="onday"></aside>
 <main id="timeline"></main>
+<section id="focusEditor" class="focus-editor" hidden></section>
 <pre id="print"></pre>
 <dialog id="sheet" class="vm-dialog"></dialog>
 <dialog id="vmModal" class="vm-dialog"></dialog>
 <div id="scroller" aria-hidden="true" hidden>↕<span id="bubble" hidden></span></div>
 <div id="toast" role="status" hidden></div>
-<button class="fab" data-action="add" id="addBtn">+</button>
+<button class="fab" data-action="add" id="addBtn"></button>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

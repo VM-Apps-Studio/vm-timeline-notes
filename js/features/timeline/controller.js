@@ -11,7 +11,7 @@ import { aliveEntries, pageEntries, findEntry, yearOf } from '../../core/ui/sele
 import { t, prefs } from '../../i18n/index.js';
 import { query, isSearching } from '../search/panel.js';
 import { pages, page, currentId, setCurrent, loadPages, savePage, removePage } from '../organize/store.js';
-import { render, setStatus, showToast } from './view.js';
+import { render, setStatus, showToast, stampText } from './view.js';
 
 export const state = { entries: [], openId: null, closed: new Set() };
 let timer, queue = Promise.resolve();
@@ -78,12 +78,19 @@ async function settle() {
   state.openId = null;
 }
 async function expand(id) {
+  remember();
   state.openId = id;
   if (!history.state?.open) history.pushState({ open: true }, '');
   refresh();
-  document.querySelector('.entry.open')?.scrollIntoView({ block: 'nearest' });
+  const focusBody = document.querySelector('#focusEditor .focus-body');
+  if (focusBody) focusBody.scrollTop = 0;
 }
-export async function close() { await settle(); refresh(); }
+export async function close() {
+  const y = Number(prefs.get(`y:${currentId()}`, '0'));
+  await settle();
+  refresh();
+  scrollTo(0, y);
+}
 // खुली कड़ी पर बदलाव
 async function change(patch) {
   const entry = find(state.openId);
@@ -108,6 +115,41 @@ const trash = () => {
   );
   openSheet(t('trash'), ...(items.length ? items : [el('p', { className: 'vm-muted', textContent: t('empty') })]));
 };
+function noteMenu() {
+  const entry = find(state.openId);
+  if (!entry) return;
+  const logRows = [...(entry.log || [])].reverse().map(e => el('li', { textContent: `${t(e.type)}: ${stampText(e.at)}` }));
+  openSheet(t('more'),
+    vmSectionCard(
+      el('p', { className: 'vm-muted', textContent: t('color') }),
+      vmActionRow(
+        ...[0, 1, 2, 3].map(n => vmButton('', 'color', String(n), {
+          variant: 'plain',
+          className: `dot c${n}${(entry.color || 0) === n ? ' dot-active' : ''}`,
+          ariaLabel: `${t('color')} ${n}`
+        }))
+      )
+    ),
+    vmSectionCard(
+      vmActionRow(
+        vmChip(t('tags'), 'tags', '', { utility: true }),
+        vmChip(t('move'), 'moveMenu', '', { utility: true }),
+        vmChip(t('share'), 'share', '', { utility: true })
+      )
+    ),
+    vmSectionCard(
+      el('details', { className: 'log' },
+        el('summary', { textContent: t('log') }),
+        el('ul', {}, ...logRows, el('li', { textContent: `${t('created')}: ${stampText(entry.createdAt)}` }))
+      )
+    ),
+    vmSectionCard(
+      vmActionRow(
+        vmButton(t('del'), 'delete', entry.id, { variant: 'danger' })
+      )
+    )
+  );
+}
 function menu() {
   const date = vmInput({ type: 'date', 'aria-label': t('goDate') });
   date.onchange = () => {
@@ -161,7 +203,7 @@ export const actions = {
     state.entries.push(entry);
     state.closed.clear();
     await expand(entry.id);
-    document.querySelector('.entry.open .rich')?.focus();
+    document.querySelector('#focusEditor .rich')?.focus();
   },
   async toggle(id) {
     if (state.openId === id) return history.state?.open ? history.back() : close();
@@ -170,16 +212,22 @@ export const actions = {
     await expand(id);
     await flush();
   },
+  closeEditor() {
+    return history.state?.open ? history.back() : close();
+  },
+  noteMenu,
   async section() {
     const entry = find(state.openId);
+    if (!entry) return;
     if (entry.blocks.at(-1).text.trim()) entry.blocks.push(createBlock());
     refresh();
-    [...document.querySelectorAll('.entry.open .rich')].at(-1)?.focus();
+    [...document.querySelectorAll('#focusEditor .rich')].at(-1)?.focus();
   },
   async delete(id) {
     const entry = find(id);
-    if (locked(entry.pageId)) return;
+    if (!entry || locked(entry.pageId)) return;
     clearTimeout(timer);
+    shut();
     entry.deletedAt = Date.now();
     await save(entry);
     state.openId = null;
@@ -203,8 +251,9 @@ export const actions = {
     trash();
   },
   pin: () => change(e => ({ pinned: !e.pinned })),
-  color: n => change(() => ({ color: Number(n) })),
+  async color(n) { await change(() => ({ color: Number(n) })); if (isSheetOpen()) noteMenu(); },
   async tags() {
+    shut();
     const text = await vmPrompt(t('tagsAsk'), (find(state.openId).tags || []).join(', '), { title: t('tags') });
     if (text !== null) return change(() => ({ tags: parseTags(text) }));
   },

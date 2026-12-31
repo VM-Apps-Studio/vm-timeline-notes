@@ -1,5 +1,6 @@
 import { register, listen } from './core/actions.js';
 import { t, toggleLang, currentLang, prefs } from './i18n/index.js';
+import { setIcon } from './core/ui/icons.js';
 import { actions, load, refresh, close, flush, state, remember } from './features/timeline/controller.js';
 import { applyFormat } from './features/editor/editor.js';
 import { bindPanel, labelPanel } from './features/search/panel.js';
@@ -21,6 +22,26 @@ function syncThemeColor() {
   if (!meta) return;
   const bar = getComputedStyle(root).getPropertyValue('--vm-bar-bg').trim();
   if (bar) meta.content = bar;
+}
+
+function bindIcons() {
+  setIcon(document.querySelector('[data-action="menu"]'), 'menu', 22);
+  setIcon(document.getElementById('themeBtn'), 'theme', 20);
+  setIcon(document.getElementById('filterBtn'), 'calendar', 19);
+  setIcon(document.getElementById('addBtn'), 'plus', 26);
+}
+
+// Android WebView और मोबाइल ब्राउज़र में कीबोर्ड के ठीक ऊपर टूलबार चिपकाने के लिए visualViewport सिंक
+function bindViewport() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const sync = () => {
+    const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    root.style.setProperty('--kb-offset', `${Math.round(kb)}px`);
+  };
+  vv.addEventListener('resize', sync);
+  vv.addEventListener('scroll', sync);
+  sync();
 }
 
 function labels() {
@@ -50,6 +71,8 @@ listen(err => { if (err.name === 'AbortError') return; console.error(err); showT
 addEventListener('popstate', () => { if (state.openId) close(); });
 addEventListener('pagehide', () => { remember(); flush(); });
 bindScroller();
+bindIcons();
+bindViewport();
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) { remember(); flush(); hiddenAt = Date.now(); }
   else if (hiddenAt && Date.now() - hiddenAt > 60000) showLock(); });
