@@ -140,4 +140,29 @@ if "signingConfigs" not in at:
 app_gradle.write_text(at, encoding="utf-8")
 EOF
 
+
+# Ensure generated Gradle 8.x wrapper is at least 8.14.9 (never downgrades newer 8.14.x+ or 9.x+)
+python3 - << 'PYEOF'
+from pathlib import Path
+import re
+
+wp = Path("android/gradle/wrapper/gradle-wrapper.properties")
+if wp.exists():
+    txt = wp.read_text(encoding="utf-8")
+    m = re.search(r"gradle-(\d+)\.(\d+)(?:\.(\d+))?-(all|bin)\.zip", txt)
+    if m:
+        maj, minor, patch, dist = int(m.group(1)), int(m.group(2)), int(m.group(3) or 0), m.group(4)
+        if (maj, minor, patch) < (8, 14, 9):
+            new_txt = re.sub(
+                r"gradle-\d+\.\d+(?:\.\d+)?-(?:all|bin)\.zip",
+                f"gradle-8.14.9-{dist}.zip",
+                txt,
+                count=1,
+            )
+            wp.write_text(new_txt, encoding="utf-8")
+            print(f"Upgraded Gradle wrapper: {maj}.{minor}.{patch} -> 8.14.9 ({dist})")
+        else:
+            print(f"Keeping newer/supported Gradle wrapper: {maj}.{minor}.{patch}")
+PYEOF
+
 echo "Native overlay applied successfully."
