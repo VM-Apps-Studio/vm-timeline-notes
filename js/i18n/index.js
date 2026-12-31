@@ -100,3 +100,16 @@ Object.assign(STRINGS.en, {
   actionFailed: 'Could not complete this action. Please try again.',
   replace: 'Replace', merge: 'Merge'
 });
+
+Object.assign(STRINGS.hi, {
+  notebooks: 'नोटबुक', searchNotebooks: 'नोटबुक खोजें…', noNotebooks: 'कोई नोटबुक नहीं मिली।',
+  shareTitle: 'फ़ॉर्मेट चुनें', shareAsMd: 'Markdown (.md)', shareAsMdHint: 'हेडिंग, बोल्ड, लिस्ट व चेकलिस्ट सहित साफ़ फ़ॉर्मेट',
+  shareAsTxt: 'Plain Text (.txt)', shareAsTxtHint: 'सीधा टेक्स्ट (WhatsApp या SMS के लिए आसान)',
+  activePage: 'चालू नोटबुक', navQuick: 'उपकरण'
+});
+Object.assign(STRINGS.en, {
+  notebooks: 'Notebooks', searchNotebooks: 'Search notebooks…', noNotebooks: 'No notebooks found.',
+  shareTitle: 'Choose Share Format', shareAsMd: 'Markdown (.md)', shareAsMdHint: 'Well-formatted with headings, bold, lists & checklists',
+  shareAsTxt: 'Plain Text (.txt)', shareAsTxtHint: 'Simple text (best for WhatsApp or SMS)',
+  activePage: 'Current notebook', navQuick: 'Tools'
+});

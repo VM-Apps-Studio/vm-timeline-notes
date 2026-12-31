@@ -242,69 +242,112 @@ function drawerPill(iconName, label, action, { variant = 'neutral' } = {}) {
   }, ico, el('span', { textContent: label }));
 }
 
+function notebooksSheet() {
+  closeDrawer();
+  const current = page(currentId());
+  const allPages = pages();
+  const listWrap = el('div', { className: 'vm-nb-list' });
+
+  const renderList = (filterText = '') => {
+    const q = filterText.trim().toLowerCase();
+    const matched = q ? allPages.filter(p => p.name.toLowerCase().includes(q)) : allPages;
+    if (!matched.length) {
+      listWrap.replaceChildren(el('p', { className: 'vm-muted', textContent: t('noNotebooks') }));
+      return;
+    }
+    listWrap.replaceChildren(...matched.map(p => {
+      const list = alive().filter(e => e.pageId === p.id).map(e => e.createdAt);
+      const span = list.length ? `${formatParts(Math.min(...list)).date} – ${formatParts(Math.max(...list)).date}` : t('empty');
+      return el('button', {
+        type: 'button',
+        className: `vm-nb-item${p.id === current.id ? ' is-active' : ''}`,
+        'data-action': 'openPage',
+        'data-id': p.id
+      },
+        el('span', { className: 'vm-nb-name', textContent: `${p.name}${p.locked ? ' 🔒' : ''}` }),
+        el('span', { className: 'vm-nb-meta', textContent: `${list.length} · ${span}` })
+      );
+    }));
+  };
+
+  let searchInput = null;
+  if (allPages.length >= 4) {
+    searchInput = vmInput({ type: 'search', placeholder: t('searchNotebooks'), 'aria-label': t('searchNotebooks') });
+    searchInput.oninput = () => renderList(searchInput.value);
+  }
+  renderList();
+
+  openSheet(t('notebooks'),
+    vmSectionCard(
+      vmButton(`+ ${t('newPage')}`, 'newPage', '', { variant: 'primary', block: true }),
+      searchInput,
+      listWrap
+    ),
+    vmSectionCard(
+      el('p', { className: 'vm-muted vm-nb-cur', textContent: `${t('activePage')}: ${current.name}` }),
+      el('div', { className: `vm-drawer-grid ${current.id === CONFIG.defaultPage ? 'is-2' : 'is-3'}` },
+        drawerPill('edit', t('rename'), 'rename'),
+        drawerPill('lock', t(current.locked ? 'unlock' : 'lock'), 'lock'),
+        current.id === CONFIG.defaultPage ? null : drawerPill('trash', t('delPage'), 'delPage', { variant: 'danger' })
+      )
+    )
+  );
+}
+
 function menu() {
   const closeBtn = vmButton('', 'closeDrawer', '', { variant: 'icon', ariaLabel: t('close') });
   setIcon(closeBtn, 'close', 19);
 
   const header = el('div', { className: 'vm-drawer-head' },
-    el('div', { className: 'vm-drawer-brand' },
-      el('strong', { textContent: 'VM Timeline Notes' })
+    el('div', { className: 'vm-drawer-brand-col' },
+      el('strong', { textContent: 'VM Timeline Notes' }),
+      el('span', { className: 'vm-drawer-sub', textContent: `v${CONFIG.appVersion}` })
     ),
     closeBtn
   );
 
-  const date = vmInput({ type: 'date', 'aria-label': t('goDate') });
-  date.onchange = () => {
-    const hit = date.value && nearest(onPage(), Date.parse(`${date.value}T12:00:00${CONFIG.timeZoneOffset}`));
+  const current = page(currentId());
+  const nbCount = pages().length;
+  const activeCount = alive().filter(e => e.pageId === current.id).length;
+  const trashCount = state.entries.filter(e => e.deletedAt).length;
+
+  // Hidden native date input triggered cleanly by the compact "Go to date" row
+  const dateInput = el('input', { type: 'date', className: 'vm-drawer-date-hidden', 'aria-label': t('goDate') });
+  dateInput.onchange = () => {
+    const hit = dateInput.value && nearest(onPage(), Date.parse(`${dateInput.value}T12:00:00${CONFIG.timeZoneOffset}`));
     if (!hit) return;
     state.closed.clear(); closeDrawer(); shut(); refresh();
     document.querySelector(`[data-entry="${hit.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
-
-  const current = page(currentId());
-  const pageButtons = pages().map(p => {
-    const list = alive().filter(e => e.pageId === p.id).map(e => e.createdAt);
-    const span = list.length ? ` · ${formatParts(Math.min(...list)).date} – ${formatParts(Math.max(...list)).date}` : '';
-    return vmChip(`${p.name}${p.locked ? ' 🔒' : ''} (${list.length})${span}`, 'openPage', p.id, {
-      selected: p.id === current.id,
-      block: true
-    });
-  });
-
-  const pagesSection = el('section', { className: 'vm-drawer-sec' },
-    el('h3', { className: 'vm-drawer-sec-title', textContent: t('pages') }),
-    el('div', { className: 'vm-drawer-pages' }, ...pageButtons),
-    el('div', { className: `vm-drawer-grid ${current.id === CONFIG.defaultPage ? 'is-3' : 'is-4'}` },
-      drawerPill('plus', t('newPage'), 'newPage', { variant: 'primary' }),
-      drawerPill('edit', t('rename'), 'rename'),
-      drawerPill('lock', t(current.locked ? 'unlock' : 'lock'), 'lock'),
-      current.id === CONFIG.defaultPage ? null : drawerPill('trash', t('delPage'), 'delPage', { variant: 'danger' })
-    )
+  const dateRow = el('label', { className: 'vm-drawer-item vm-drawer-date-row' },
+    (() => { const s = el('span', { className: 'vm-drawer-ico' }); setIcon(s, 'calendar', 18); return s; })(),
+    el('span', { className: 'vm-drawer-label', textContent: t('goDate') }),
+    dateInput
   );
 
-  const timelineSection = el('section', { className: 'vm-drawer-sec' },
-    el('h3', { className: 'vm-drawer-sec-title', textContent: t('navTimeline') }),
-    vmField(t('goDate'), date),
-    el('div', { className: 'vm-drawer-grid is-2' },
-      drawerPill('arrowUp', t('top'), 'top'),
-      drawerPill('arrowDown', t('bottom'), 'bottom')
-    ),
+  const primarySection = el('section', { className: 'vm-drawer-sec' },
+    drawerItem('fileText', `${current.name}${current.locked ? ' 🔒' : ''}`, 'closeDrawer', '',
+      el('span', { className: 'vm-drawer-count is-primary', textContent: String(activeCount) })),
+    drawerItem('notebook', t('notebooks'), 'notebooks', '',
+      el('span', { className: 'vm-drawer-count', textContent: String(nbCount) })),
+    drawerItem('trash', t('trash'), 'trash', '',
+      trashCount ? el('span', { className: 'vm-drawer-count', textContent: String(trashCount) }) : null)
+  );
+
+  const toolsSection = el('section', { className: 'vm-drawer-sec' },
+    el('h3', { className: 'vm-drawer-sec-title', textContent: t('navQuick') }),
+    dateRow,
     drawerItem('history', t(order() === 'new' ? 'oldFirst' : 'newFirst'), 'order')
-  );
-
-  const manageSection = el('section', { className: 'vm-drawer-sec' },
-    el('h3', { className: 'vm-drawer-sec-title', textContent: t('navManage') }),
-    drawerItem('trash', t('trash'), 'trash'),
-    drawerItem('settings', t('settings'), 'settings')
   );
 
   const appSection = el('section', { className: 'vm-drawer-sec vm-drawer-sec-last' },
     el('h3', { className: 'vm-drawer-sec-title', textContent: t('navApp') }),
+    drawerItem('settings', t('settings'), 'settings'),
     drawerItem('update', t('checkUpdate'), 'checkUpdate', '',
       el('span', { className: 'vm-drawer-badge', textContent: `v${CONFIG.appVersion}` }))
   );
 
-  openDrawer(header, pagesSection, timelineSection, manageSection, appSection);
+  openDrawer(header, primarySection, toolsSection, appSection);
 }
 const ask = async (label, value = '') => ((await vmPrompt(label, value)) || '').trim();
 
@@ -407,7 +450,7 @@ export const actions = {
     state.menuId = null;
   },
   month(key) { state.closed.has(key) ? state.closed.delete(key) : state.closed.add(key); return close(); },
-  menu, closeDrawer, accessLog: accessLogSheet, trash, shut,
+  menu, closeDrawer, notebooks: notebooksSheet, accessLog: accessLogSheet, trash, shut,
   openPage: switchPage,
   async newPage() {
     const name = await ask(t('pageAsk'), yearOf(Date.now()));
@@ -418,13 +461,13 @@ export const actions = {
   },
   async rename() {
     const current = page(currentId()), name = await ask(t('pageAsk'), current.name);
-    if (name) { await savePage({ ...current, name }); refresh(); menu(); }
+    if (name) { await savePage({ ...current, name }); refresh(); notebooksSheet(); }
   },
   async lock() {
     await settle();
     const current = page(currentId());
     await savePage({ ...current, locked: !current.locked });
-    refresh(); menu();
+    refresh(); notebooksSheet();
   },
   async delPage() {
     const id = currentId();

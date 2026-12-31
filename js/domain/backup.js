@@ -9,7 +9,8 @@ export function parseBackup(text) {
   const entryOk = e => e && str(e.id) && str(e.pageId) && str(e.customTitle) && num(e.createdAt) && Array.isArray(e.blocks) && e.blocks.length > 0
     && e.blocks.every(b => b && str(b.id) && str(b.text) && num(b.createdAt))
     && (e.tags === undefined || (Array.isArray(e.tags) && e.tags.every(str)))
-    && (e.color === undefined || [0, 1, 2, 3].includes(e.color))
+    && (e.color === undefined || [0, 1, 2, 3, 4, 5].includes(e.color))
+    && (e.customColor === undefined || str(e.customColor))
     && (e.log === undefined || (Array.isArray(e.log) && e.log.every(x => x && ['open', 'edit'].includes(x.type) && num(x.at))));
   if (data?.app !== APP || !Array.isArray(data.entries) || !Array.isArray(data.pages)
     || !data.entries.every(entryOk) || !data.pages.every(p => p && str(p.id) && str(p.name))) throw new Error('invalid backup');
@@ -42,3 +43,46 @@ export function onThisDay(entries, now = Date.now()) {
     return !e.deletedAt && date.slice(0, 5) === today.slice(0, 5) && date.slice(6) < today.slice(6);
   });
 }
+
+function htmlToMarkdown(html) {
+  if (!html) return '';
+  let s = String(html);
+  // Checklists (ul.check > li)
+  s = s.replace(/<ul[^>]*class=["'][^"']*check[^"']*["'][^>]*>([\s\S]*?)<\/ul>/gi, (_, inner) => {
+    return inner.replace(/<li([^>]*)>([\s\S]*?)<\/li>/gi, (__, attrs, item) => {
+      const done = /class=["'][^"']*done[^"']*["']/i.test(attrs);
+      return `\n- [${done ? 'x' : ' '}] ${item.trim()}`;
+    }) + '\n';
+  });
+  // Unordered lists
+  s = s.replace(/<ul[^>]*>([\s\S]*?)<\/ul>/gi, (_, inner) =>
+    inner.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, (__, item) => `\n- ${item.trim()}`) + '\n'
+  );
+  // Ordered lists
+  s = s.replace(/<ol[^>]*>([\s\S]*?)<\/ol>/gi, (_, inner) => {
+    let idx = 0;
+    return inner.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, (__, item) => `\n${++idx}. ${item.trim()}`) + '\n';
+  });
+  // Headings & inline styles
+  s = s.replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, (_, t) => `\n### ${t.trim()}\n`);
+  s = s.replace(/<(b|strong)[^>]*>([\s\S]*?)<\/\1>/gi, '**$2**');
+  s = s.replace(/<(i|em)[^>]*>([\s\S]*?)<\/\1>/gi, '*$2*');
+  s = s.replace(/<br\s*\/?>/gi, '\n');
+  s = s.replace(/<\/div>/gi, '\n');
+  s = s.replace(/<div[^>]*>/gi, '');
+  s = s.replace(/<[^>]+>/g, '');
+  // Decode basic HTML entities
+  s = s.replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"');
+  return s.replace(/\n{3,}/g, '\n\n').trim();
+}
+
+export const toMarkdown = entries => entries.map(e => {
+  const title = headingOf(e);
+  const tags = (e.tags || []).length ? `\n\n${e.tags.map(tg => `#${tg}`).join(' ')}` : '';
+  const body = e.blocks.map((b, i) => {
+    const content = b.html ? htmlToMarkdown(b.html) : (b.text || '').trim();
+    const prefix = i ? `\n\n---\n\n*${stamp(b.createdAt)}*\n\n` : '';
+    return prefix + content;
+  }).join('');
+  return [`# ${title}`, `*${stamp(e.createdAt)}*`, '', body].join('\n').trim() + tags;
+}).join('\n\n---\n\n');

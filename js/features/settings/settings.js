@@ -1,5 +1,5 @@
 import { repository } from '../../data/repository.js';
-import { makeBackup, parseBackup, merge, toText, toCsv, onThisDay } from '../../domain/backup.js';
+import { makeBackup, parseBackup, merge, toText, toMarkdown, toCsv, onThisDay } from '../../domain/backup.js';
 import { headingOf, formatParts } from '../../domain/entry.js';
 import { searchEntries } from '../../domain/search.js';
 import { el } from '../../core/dom.js';
@@ -215,14 +215,42 @@ export const settingsActions = {
   txt: () => giveFile(`vm-timeline-notes-${today()}.txt`, toText(onPage()), 'text/plain'),
   csv: () => giveFile(`vm-timeline-notes-${today()}.csv`, toCsv(isSearching()
     ? searchEntries(query.all ? alive() : onPage(), query) : onPage().map(entry => ({ entry })), id => page(id)?.name), 'text/csv'),
-  async share(id) {
+  share(id) {
     const target = findEntry(state.entries, id || state.openId || state.menuId);
     if (!target) return showToast(t('actionFailed'));
-    const text = toText([target]);
-    if (isNative()) await shareText(text);
-    else if (navigator.share) await navigator.share({ text }).catch(() => {});
-    else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); showToast(t('copied')); }
-    else showToast(t('actionFailed'));
+    const slug = (headingOf(target) || 'note').replace(/[^a-zA-Z0-9\u0900-\u097F_-]+/g, '-').slice(0, 32) || 'note';
+
+    const makeOption = (title, hint, badge, onPick) => {
+      const btn = el('button', { type: 'button', className: 'vm-share-opt' },
+        el('span', { className: 'vm-share-badge', textContent: badge }),
+        el('span', { className: 'vm-share-copy' },
+          el('strong', { textContent: title }),
+          el('small', { className: 'vm-muted', textContent: hint })
+        )
+      );
+      btn.onclick = () => { shut(); onPick(); };
+      return btn;
+    };
+
+    const shareMd = async () => {
+      const md = toMarkdown([target]);
+      await giveFile(`${slug}.md`, md, 'text/markdown');
+    };
+
+    const shareTxt = async () => {
+      const text = toText([target]);
+      if (isNative()) await shareText(text);
+      else if (navigator.share) await navigator.share({ text }).catch(() => {});
+      else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); showToast(t('copied')); }
+      else await giveFile(`${slug}.txt`, text, 'text/plain');
+    };
+
+    openSheet(t('shareTitle'),
+      vmSectionCard(
+        makeOption(t('shareAsMd'), t('shareAsMdHint'), 'MD', shareMd),
+        makeOption(t('shareAsTxt'), t('shareAsTxtHint'), 'TXT', shareTxt)
+      )
+    );
   },
   async pinLock() {
     if (hasPin()) {
