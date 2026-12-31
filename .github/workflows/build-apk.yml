@@ -15,28 +15,22 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
       - run: npm install
       - run: npm test
-      - name: Web files तैयार करना
+      - name: Prepare web assets
         run: mkdir -p www && cp -r index.html manifest.webmanifest sw.js css js icons www/
       - run: npx cap add android
-      - name: Icon और version
-        run: |
-          RES=android/app/src/main/res
-          rm -rf $RES/mipmap-anydpi-v26
-          for d in $RES/mipmap-*; do
-            for n in ic_launcher ic_launcher_round ic_launcher_foreground; do cp icons/icon-512.png $d/$n.png; done
-          done
-          VERSION=$(node -p "require('./package.json').version")
-          sed -i "s/versionCode 1\$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"$VERSION\"/" android/app/build.gradle
-      - name: स्थायी signing key
+      - name: Apply native overlay (icons, version, permissions, auto-updater)
+        run: bash scripts/apply-native-overlay.sh
+      - name: Restore persistent signing key
         env:
           KEYSTORE: ${{ secrets.DEBUG_KEYSTORE }}
         run: |
           if [ -n "$KEYSTORE" ]; then
             mkdir -p ~/.android && echo "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
           else
-            echo "::warning::DEBUG_KEYSTORE secret नहीं है; अगला APK इसके ऊपर install नहीं होगा"
+            echo "::warning::DEBUG_KEYSTORE secret missing; future updates may fail signature check"
           fi
       - run: npx cap sync android
       - run: cd android && ./gradlew assembleDebug --no-daemon

@@ -12,7 +12,7 @@ import { query, isSearching } from '../search/panel.js';
 import { pages, page, currentId } from '../organize/store.js';
 import { state, flush, actions } from '../timeline/controller.js';
 import { showToast } from '../timeline/view.js';
-import { isNative, shareText } from '../../core/native.js';
+import { isNative, shareText, checkForUpdates } from '../../core/native.js';
 import { giveFile } from './files.js';
 import { hasPin, setPin, clearPin, checkPin } from './lock.js';
 
@@ -59,6 +59,7 @@ export function settingsSheet() {
     vmSectionCard(
       vmActionRow(
         vmButton(t(hasPin() ? 'removePin' : 'setPin'), 'pinLock', '', { variant: 'secondary' }),
+        vmButton(t('checkUpdate'), 'checkUpdate', '', { variant: 'secondary' }),
         vmButton(t('erase'), 'erase', '', { variant: 'danger' })
       )
     ),
@@ -85,6 +86,10 @@ export function remind() {
 }
 export const settingsActions = {
   settings: settingsSheet, backup, print,
+  async checkUpdate() {
+    const handled = await checkForUpdates(currentLang());
+    if (!handled) showToast(t('updateNativeOnly'));
+  },
   txt: () => giveFile(`vm-timeline-notes-${today()}.txt`, toText(onPage()), 'text/plain'),
   csv: () => giveFile(`vm-timeline-notes-${today()}.csv`, toCsv(isSearching()
     ? searchEntries(query.all ? alive() : onPage(), query) : onPage().map(entry => ({ entry })), id => page(id)?.name), 'text/csv'),

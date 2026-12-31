@@ -16,6 +16,13 @@ export async function shareFile(name, content) {
   const { uri } = await plugin('Filesystem').writeFile({ path: name, data: content, directory: 'CACHE', encoding: 'utf8' });
   await share({ files: [uri] });
 }
+export async function checkForUpdates(lang = 'hi') {
+  if (!isNative()) return false;
+  const updater = plugin('VmUpdate');
+  if (!updater?.checkForUpdates) return false;
+  await updater.checkForUpdates({ lang });
+  return true;
+}
 export function bindBackButton() {
   if (!isNative()) return;
   plugin('App').addListener('backButton', ({ canGoBack }) => {

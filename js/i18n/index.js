@@ -50,3 +50,6 @@ let lang = prefs.get('lang', 'hi');
 export const t = key => STRINGS[lang][key];
 export function toggleLang() { lang = lang === 'hi' ? 'en' : 'hi'; prefs.set('lang', lang); }
 export const currentLang = () => lang;
+
+Object.assign(STRINGS.hi, { checkUpdate: 'अपडेट जाँचें', updateNativeOnly: 'अपडेट जाँच Android APK में उपलब्ध है।' });
+Object.assign(STRINGS.en, { checkUpdate: 'Check for Updates', updateNativeOnly: 'Update check is available in the Android APK.' });
