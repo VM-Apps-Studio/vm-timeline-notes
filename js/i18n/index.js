@@ -53,3 +53,12 @@ export const currentLang = () => lang;
 
 Object.assign(STRINGS.hi, { checkUpdate: 'अपडेट जाँचें', updateNativeOnly: 'अपडेट जाँच Android APK में उपलब्ध है।' });
 Object.assign(STRINGS.en, { checkUpdate: 'Check for Updates', updateNativeOnly: 'Update check is available in the Android APK.' });
+
+Object.assign(STRINGS.hi, {
+  italic: 'तिरछा', underline: 'रेखांकित', textColor: 'टेक्स्ट रंग',
+  undoEdit: 'Undo', redoEdit: 'Redo', closeSearch: 'खोज बंद करें', colorDefault: 'सामान्य'
+});
+Object.assign(STRINGS.en, {
+  italic: 'Italic', underline: 'Underline', textColor: 'Text color',
+  undoEdit: 'Undo', redoEdit: 'Redo', closeSearch: 'Close search', colorDefault: 'Default'
+});

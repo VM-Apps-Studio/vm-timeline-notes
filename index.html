@@ -11,14 +11,18 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<header class="bar">
-  <button data-action="menu" aria-label="Menu"></button>
+<header class="bar" id="topBar">
+  <button data-action="menu" class="bar-icon-btn" aria-label="Menu"></button>
   <div class="brand"><h1>VM Timeline Notes</h1><small id="pageName"></small></div>
-  <button data-action="lang" id="langBtn" class="vm-lang-btn"></button>
-  <button data-action="theme" id="themeBtn"></button>
-  <div class="search">
+  <div class="bar-actions">
+    <button data-action="openSearch" id="searchToggleBtn" class="bar-icon-btn" aria-label="Search"></button>
+    <button data-action="filter" id="filterBtn" class="bar-icon-btn"></button>
+    <button data-action="lang" id="langBtn" class="vm-lang-btn"></button>
+    <button data-action="theme" id="themeBtn" class="bar-icon-btn"></button>
+  </div>
+  <div class="search" id="searchBox" hidden>
     <input id="q" type="search" autocomplete="off">
-    <button data-action="filter" id="filterBtn"></button>
+    <button data-action="closeSearch" id="searchCloseBtn" class="bar-icon-btn" aria-label="Close"></button>
   </div>
   <div id="filters" hidden>
     <select id="mode"><option value="upto"></option><option value="day"></option><option value="month"></option><option value="range"></option></select>

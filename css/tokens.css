@@ -193,3 +193,32 @@
 :root[data-theme="amoled"][data-accent="saffron"] { --vm-primary: #FF9F43; --vm-on-primary: #381900; --vm-primary-container: #3B2714; --vm-on-primary-container: #FFB56B; }
 :root[data-theme="dark"][data-accent="rose"],
 :root[data-theme="amoled"][data-accent="rose"] { --vm-primary: #FF6B9E; --vm-on-primary: #3D061B; --vm-primary-container: #3D1A28; --vm-on-primary-container: #FF8DB4; }
+
+/* Semantic Rich Text Color Tokens (Light / Dark) */
+:root {
+  --vm-tc-red: #C62828;
+  --vm-tc-green: #1B7F4B;
+  --vm-tc-blue: #1D6FE2;
+  --vm-tc-amber: #B45309;
+  --vm-tc-purple: #6B4EFF;
+  --vm-tc-muted: #5D636E;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --vm-tc-red: #FF8A80;
+    --vm-tc-green: #66DC96;
+    --vm-tc-blue: #6EB0FF;
+    --vm-tc-amber: #FFB56B;
+    --vm-tc-purple: #B5A3FF;
+    --vm-tc-muted: #9FA4AE;
+  }
+}
+:root[data-theme="dark"],
+:root[data-theme="amoled"] {
+  --vm-tc-red: #FF8A80;
+  --vm-tc-green: #66DC96;
+  --vm-tc-blue: #6EB0FF;
+  --vm-tc-amber: #FFB56B;
+  --vm-tc-purple: #B5A3FF;
+  --vm-tc-muted: #9FA4AE;
+}

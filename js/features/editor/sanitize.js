@@ -1,15 +1,30 @@
-// सिर्फ़ अनुमत tags रहते हैं; बाकी का केवल text बचता है
-const TAGS = { B: 'b', STRONG: 'b', H3: 'h3', UL: 'ul', OL: 'ol', LI: 'li', MARK: 'mark', BR: 'br', DIV: 'div', P: 'div' };
+// सिर्फ़ अनुमत tags और safe data-color रहते हैं; बाकी का केवल text बचता है
+const TAGS = {
+  B: 'b', STRONG: 'b',
+  I: 'i', EM: 'i',
+  U: 'u',
+  H3: 'h3',
+  UL: 'ul', OL: 'ol', LI: 'li',
+  MARK: 'mark',
+  SPAN: 'span',
+  BR: 'br', DIV: 'div', P: 'div'
+};
 const CLASSES = ['check', 'done'];
+export const TEXT_COLORS = ['red', 'green', 'blue', 'amber', 'purple', 'muted'];
 
 function copy(from, to) {
   for (const node of from.childNodes) {
     if (node.nodeType === 3) to.append(node.textContent);
     if (node.nodeType !== 1 || ['SCRIPT', 'STYLE'].includes(node.tagName)) continue;
-    const tag = TAGS[node.tagName] || (node.style.fontWeight === 'bold' && 'b');
+    let tag = TAGS[node.tagName] || (node.style.fontWeight === 'bold' && 'b') || (node.style.fontStyle === 'italic' && 'i');
+    if (tag === 'span') {
+      const c = node.getAttribute('data-color');
+      if (!c || !TEXT_COLORS.includes(c)) { copy(node, to); continue; }
+    }
     if (!tag) { copy(node, to); continue; }
     const clean = document.createElement(tag);
     for (const c of CLASSES) if (node.classList.contains(c)) clean.classList.add(c);
+    if (tag === 'span') clean.setAttribute('data-color', node.getAttribute('data-color'));
     copy(node, clean);
     to.append(clean);
   }

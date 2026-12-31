@@ -2,7 +2,7 @@ import { register, listen } from './core/actions.js';
 import { t, toggleLang, currentLang, prefs } from './i18n/index.js';
 import { setIcon } from './core/ui/icons.js';
 import { actions, load, refresh, close, flush, state, remember } from './features/timeline/controller.js';
-import { applyFormat } from './features/editor/editor.js';
+import { applyFormat, syncToolbarState } from './features/editor/editor.js';
 import { bindPanel, labelPanel } from './features/search/panel.js';
 import { jump } from './features/search/highlight.js';
 import { bindScroller } from './features/organize/scroller.js';
@@ -25,9 +25,11 @@ function syncThemeColor() {
 }
 
 function bindIcons() {
-  setIcon(document.querySelector('[data-action="menu"]'), 'menu', 22);
-  setIcon(document.getElementById('themeBtn'), 'theme', 20);
-  setIcon(document.getElementById('filterBtn'), 'calendar', 19);
+  setIcon(document.querySelector('[data-action="menu"]'), 'menu', 21);
+  setIcon(document.getElementById('searchToggleBtn'), 'search', 19);
+  setIcon(document.getElementById('searchCloseBtn'), 'close', 19);
+  setIcon(document.getElementById('themeBtn'), 'theme', 19);
+  setIcon(document.getElementById('filterBtn'), 'calendar', 18);
   setIcon(document.getElementById('addBtn'), 'plus', 26);
 }
 
@@ -44,17 +46,36 @@ function bindViewport() {
   sync();
 }
 
+function openSearch() {
+  const bar = document.getElementById('topBar');
+  const box = document.getElementById('searchBox');
+  bar.classList.add('search-open');
+  box.hidden = false;
+  document.getElementById('q').focus();
+}
+
+function closeSearch() {
+  const bar = document.getElementById('topBar');
+  const box = document.getElementById('searchBox');
+  bar.classList.remove('search-open');
+  box.hidden = true;
+}
+
 function labels() {
   labelPanel();
   root.lang = currentLang();
   document.getElementById('langBtn').textContent = t('lang');
   document.getElementById('addBtn').setAttribute('aria-label', t('add'));
   document.getElementById('themeBtn').setAttribute('aria-label', t('theme'));
+  document.getElementById('searchToggleBtn').setAttribute('aria-label', t('search'));
+  document.getElementById('searchCloseBtn').setAttribute('aria-label', t('closeSearch'));
 }
 register({
   ...actions,
   ...settingsActions,
   format: applyFormat,
+  openSearch,
+  closeSearch,
   // खोजते समय खुली कड़ी save होकर सिमटती है
   ...bindPanel(() => (state.openId ? close() : refresh())),
   prev: () => jump(-1),
@@ -70,6 +91,7 @@ register({
 listen(err => { if (err.name === 'AbortError') return; console.error(err); showToast(t('failed')); });
 addEventListener('popstate', () => { if (state.openId) close(); });
 addEventListener('pagehide', () => { remember(); flush(); });
+document.addEventListener('selectionchange', syncToolbarState);
 bindScroller();
 bindIcons();
 bindViewport();

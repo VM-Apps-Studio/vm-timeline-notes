@@ -3,8 +3,8 @@
 An offline-first timeline notes PWA and Android APK (Capacitor 8) built with the **VM Single Design System v1.0** and **Tonal Spec v1.0**.
 
 ## Current Version
-- **versionName:** `1.3.3`
-- **versionCode:** `5`
+- **versionName:** `1.4.0`
+- **versionCode:** `6`
 
 ## Local Development & Tests
 No web bundler is required.

@@ -13,9 +13,10 @@ import { query, isSearching } from '../search/panel.js';
 import { pages, page, currentId, setCurrent, loadPages, savePage, removePage } from '../organize/store.js';
 import { render, setStatus, showToast, stampText } from './view.js';
 
-export const state = { entries: [], openId: null, closed: new Set() };
+export const state = { entries: [], openId: null, menuId: null, closed: new Set() };
 let timer, queue = Promise.resolve();
 const find = id => findEntry(state.entries, id);
+const targetId = id => id || state.menuId || state.openId;
 const alive = () => aliveEntries(state.entries);
 const locked = id => Boolean(page(id)?.locked);
 const onPage = () => pageEntries(state.entries, currentId());
@@ -91,12 +92,12 @@ export async function close() {
   refresh();
   scrollTo(0, y);
 }
-// खुली कड़ी पर बदलाव
-async function change(patch) {
-  const entry = find(state.openId);
+// किसी भी चुनी कड़ी (खुली या कार्ड से) पर बदलाव
+async function changeById(id, patch) {
+  const entry = find(targetId(id));
   if (!entry || locked(entry.pageId)) return;
   Object.assign(entry, patch(entry), { updatedAt: Date.now() });
-  await flush();
+  await write(() => repository.save(entry));
   refresh();
 }
 async function switchPage(id) {
@@ -115,12 +116,15 @@ const trash = () => {
   );
   openSheet(t('trash'), ...(items.length ? items : [el('p', { className: 'vm-muted', textContent: t('empty') })]));
 };
-function noteMenu() {
-  const entry = find(state.openId);
+function noteMenu(id) {
+  const eid = targetId(id);
+  const entry = find(eid);
   if (!entry) return;
+  state.menuId = eid;
+  const readOnly = locked(entry.pageId);
   const logRows = [...(entry.log || [])].reverse().map(e => el('li', { textContent: `${t(e.type)}: ${stampText(e.at)}` }));
-  openSheet(t('more'),
-    vmSectionCard(
+  openSheet(headingOf(entry) || t('more'),
+    readOnly ? null : vmSectionCard(
       el('p', { className: 'vm-muted', textContent: t('color') }),
       vmActionRow(
         ...[0, 1, 2, 3].map(n => vmButton('', 'color', String(n), {
@@ -132,9 +136,10 @@ function noteMenu() {
     ),
     vmSectionCard(
       vmActionRow(
-        vmChip(t('tags'), 'tags', '', { utility: true }),
-        vmChip(t('move'), 'moveMenu', '', { utility: true }),
-        vmChip(t('share'), 'share', '', { utility: true })
+        readOnly ? null : vmChip(t(entry.pinned ? 'unpin' : 'pin'), 'pin', entry.id, { selected: Boolean(entry.pinned) }),
+        readOnly ? null : vmChip(t('tags'), 'tags', entry.id, { utility: true }),
+        readOnly ? null : vmChip(t('move'), 'moveMenu', entry.id, { utility: true }),
+        vmChip(t('share'), 'share', entry.id, { utility: true })
       )
     ),
     vmSectionCard(
@@ -143,7 +148,7 @@ function noteMenu() {
         el('ul', {}, ...logRows, el('li', { textContent: `${t('created')}: ${stampText(entry.createdAt)}` }))
       )
     ),
-    vmSectionCard(
+    readOnly ? null : vmSectionCard(
       vmActionRow(
         vmButton(t('del'), 'delete', entry.id, { variant: 'danger' })
       )
@@ -230,10 +235,13 @@ export const actions = {
     shut();
     entry.deletedAt = Date.now();
     await save(entry);
-    state.openId = null;
-    if (history.state?.open) history.back();
+    if (state.openId === entry.id) {
+      state.openId = null;
+      if (history.state?.open) history.back();
+    }
+    state.menuId = null;
     refresh();
-    showToast(t('deleted'), { label: t('undo'), action: 'undo', id });
+    showToast(t('deleted'), { label: t('undo'), action: 'undo', id: entry.id });
   },
   async undo(id) {
     const entry = find(id);
@@ -250,17 +258,38 @@ export const actions = {
     state.entries = state.entries.filter(e => e.id !== id);
     trash();
   },
-  pin: () => change(e => ({ pinned: !e.pinned })),
-  async color(n) { await change(() => ({ color: Number(n) })); if (isSheetOpen()) noteMenu(); },
-  async tags() {
-    shut();
-    const text = await vmPrompt(t('tagsAsk'), (find(state.openId).tags || []).join(', '), { title: t('tags') });
-    if (text !== null) return change(() => ({ tags: parseTags(text) }));
+  async pin(id) {
+    await changeById(id, e => ({ pinned: !e.pinned }));
+    if (isSheetOpen()) noteMenu(id);
   },
-  moveMenu: () => openSheet(t('move'),
-    vmSectionCard(...pages().filter(p => !p.locked && p.id !== find(state.openId).pageId)
-      .map(p => vmChip(p.name, 'move', p.id, { block: true })))),
-  async move(pageId) { await change(() => ({ pageId })); shut(); await close(); },
+  async color(n) {
+    await changeById(state.menuId, () => ({ color: Number(n) }));
+    if (isSheetOpen()) noteMenu(state.menuId);
+  },
+  async tags(id) {
+    const eid = targetId(id);
+    const entry = find(eid);
+    if (!entry) return;
+    shut();
+    const text = await vmPrompt(t('tagsAsk'), (entry.tags || []).join(', '), { title: t('tags') });
+    if (text !== null) return changeById(eid, () => ({ tags: parseTags(text) }));
+  },
+  moveMenu(id) {
+    const eid = targetId(id);
+    const entry = find(eid);
+    if (!entry) return;
+    state.menuId = eid;
+    openSheet(t('move'),
+      vmSectionCard(...pages().filter(p => !p.locked && p.id !== entry.pageId)
+        .map(p => vmChip(p.name, 'move', p.id, { block: true }))));
+  },
+  async move(pageId) {
+    const eid = state.menuId || state.openId;
+    await changeById(eid, () => ({ pageId }));
+    shut();
+    if (state.openId === eid) await close();
+    state.menuId = null;
+  },
   month(key) { state.closed.has(key) ? state.closed.delete(key) : state.closed.add(key); return close(); },
   menu, trash, shut,
   openPage: switchPage,

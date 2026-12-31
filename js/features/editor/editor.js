@@ -2,15 +2,8 @@ import { el } from '../../core/dom.js';
 import { vmButton } from '../../core/ui/components.js';
 import { setIcon } from '../../core/ui/icons.js';
 import { t } from '../../i18n/index.js';
-import { FORMATS } from './formats.js';
-import { sanitize } from './sanitize.js';
-
-const ICON_MAP = {
-  bullets: 'bullets',
-  numbers: 'numbers',
-  check: 'check',
-  highlight: 'highlight'
-};
+import { FORMATS, applyTextColor } from './formats.js';
+import { sanitize, TEXT_COLORS } from './sanitize.js';
 
 export function richBox(block, onChange) {
   const box = el('div', {
@@ -39,21 +32,66 @@ export function richBox(block, onChange) {
 }
 
 export function toolbar({ showAddSection = true } = {}) {
-  const buttons = FORMATS.map(f => {
-    const btn = vmButton(f.label, 'format', f.id, { variant: 'plain', className: 'focus-tool-btn', ariaLabel: t(f.id) });
-    if (ICON_MAP[f.id]) setIcon(btn, ICON_MAP[f.id], 18);
+  const paletteRow = el('div', { className: 'focus-color-palette', hidden: true });
+  const swatches = ['', ...TEXT_COLORS].map(color => {
+    const btn = vmButton(color ? '' : 'A', '', '', {
+      variant: 'plain',
+      className: `tc-swatch${color ? ` tc-${color}` : ' tc-default'}`,
+      ariaLabel: color || t('colorDefault'),
+      onclick: () => {
+        const box = document.activeElement?.closest('.rich') || document.querySelector('#focusEditor .rich');
+        if (!box) return;
+        applyTextColor(color);
+        box.oninput();
+        paletteRow.hidden = true;
+        syncToolbarState();
+      }
+    });
     return btn;
   });
+  paletteRow.append(...swatches);
+
+  const buttons = FORMATS.map(f => {
+    const btn = vmButton(f.label, 'format', f.id, { variant: 'plain', className: 'focus-tool-btn', ariaLabel: t(f.id) });
+    if (f.icon) setIcon(btn, f.icon, 18);
+    return btn;
+  });
+
+  const colorBtn = vmButton('', '', '', {
+    variant: 'plain',
+    className: 'focus-tool-btn',
+    ariaLabel: t('textColor'),
+    onclick: () => { paletteRow.hidden = !paletteRow.hidden; }
+  });
+  setIcon(colorBtn, 'palette', 18);
+  buttons.push(colorBtn);
+
   if (showAddSection) {
     const addBtn = vmButton(t('addSection'), 'section', '', { variant: 'plain', className: 'focus-tool-btn focus-tool-pill', ariaLabel: t('addSection') });
     buttons.push(el('span', { className: 'focus-tool-sep', 'aria-hidden': 'true' }), addBtn);
   }
-  const bar = el('div', { className: 'focus-toolbar', role: 'toolbar' },
-    el('div', { className: 'focus-toolbar-scroll' }, ...buttons)
+
+  const bar = el('div', { className: 'focus-toolbar-wrap' },
+    paletteRow,
+    el('div', { className: 'focus-toolbar', role: 'toolbar' },
+      el('div', { className: 'focus-toolbar-scroll' }, ...buttons)
+    )
   );
   // selection और keyboard focus बनाए रखने के लिए pointerdown रोकें
   bar.onpointerdown = e => e.preventDefault();
   return bar;
+}
+
+export function syncToolbarState() {
+  const host = document.getElementById('focusEditor');
+  if (!host || host.hidden) return;
+  for (const f of FORMATS) {
+    const btn = host.querySelector(`[data-action="format"][data-id="${f.id}"]`);
+    if (!btn || !f.active) continue;
+    let isActive = false;
+    try { isActive = Boolean(f.active()); } catch {}
+    btn.classList.toggle('is-active', isActive);
+  }
 }
 
 export function applyFormat(id) {
@@ -62,4 +100,5 @@ export function applyFormat(id) {
   box.focus();
   FORMATS.find(f => f.id === id)?.run();
   box.oninput();
+  syncToolbarState();
 }

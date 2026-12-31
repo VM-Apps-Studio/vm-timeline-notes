@@ -7,7 +7,7 @@ import { t } from '../../i18n/index.js';
 import { highlight } from '../search/highlight.js';
 import { page } from '../organize/store.js';
 import { query, isSearching } from '../search/panel.js';
-import { richBox, toolbar } from '../editor/editor.js';
+import { richBox, toolbar, syncToolbarState } from '../editor/editor.js';
 
 let toastTimer;
 export function setStatus(text) {
@@ -50,10 +50,10 @@ function renderFocusEditor(entry, onEdit, outIds, search) {
   });
   setIcon(pinBtn, entry.pinned ? 'pinFilled' : 'pin', 19);
 
-  const shareBtn = vmButton('', 'share', '', { variant: 'icon', ariaLabel: t('share') });
+  const shareBtn = vmButton('', 'share', entry.id, { variant: 'icon', ariaLabel: t('share') });
   setIcon(shareBtn, 'share', 19);
 
-  const moreBtn = vmButton('', 'noteMenu', '', { variant: 'icon', ariaLabel: t('more') });
+  const moreBtn = vmButton('', 'noteMenu', entry.id, { variant: 'icon', ariaLabel: t('more') });
   setIcon(moreBtn, 'more', 20);
 
   const topBar = el('header', { className: 'focus-bar' },
@@ -113,6 +113,7 @@ function renderFocusEditor(entry, onEdit, outIds, search) {
   host.replaceChildren(topBar, body, bar);
   host.hidden = false;
   document.body.classList.add('editing');
+  syncToolbarState();
 
   const found = highlight(search ? search.q : '');
   if (found) {
@@ -135,8 +136,16 @@ function card({ entry, count }) {
     title, el('span', { className: 'when', textContent: [`${date}, ${time}`, ...(entry.tags || []).map(x => '#' + x),
       isSearching() && query.all ? page(entry.pageId)?.name : ''].filter(Boolean).join('  ') }),
     count === null || count === undefined ? null : el('span', { className: 'count', textContent: String(count), 'aria-label': `${count} ${t('matches')}` }));
+
+  const moreBtn = vmButton('', 'noteMenu', entry.id, {
+    variant: 'icon',
+    className: 'card-more-btn',
+    ariaLabel: t('more')
+  });
+  setIcon(moreBtn, 'moreH', 18);
+
   return el('article', { className: `entry c${entry.color || 0}`, 'data-entry': entry.id, 'data-date': date },
-    el('div', { className: 'card' }, head));
+    el('div', { className: 'card card-row' }, head, moreBtn));
 }
 
 export function render(rows, state, onEdit, search) {
