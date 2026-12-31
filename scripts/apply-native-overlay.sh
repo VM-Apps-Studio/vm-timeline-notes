@@ -2,9 +2,7 @@
 set -euo pipefail
 
 VERSION_NAME="${1:-$(node -p "require('./package.json').version")}"
-BASE_CODE="$(node -p "require('./package.json').versionCode || 1")"
-RUN_NUM="${GITHUB_RUN_NUMBER:-0}"
-VERSION_CODE="${2:-$(( BASE_CODE > RUN_NUM ? BASE_CODE : RUN_NUM ))}"
+VERSION_CODE="${2:-$(node -p "require('./package.json').versionCode || 1")}"
 
 echo "Applying native overlay: versionName=$VERSION_NAME versionCode=$VERSION_CODE"
 

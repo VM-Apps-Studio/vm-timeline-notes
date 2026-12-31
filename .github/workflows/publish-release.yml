@@ -33,9 +33,7 @@ jobs:
         id: ver
         run: |
           VNAME=$(node -p "require('./package.json').version")
-          BASE_CODE=$(node -p "require('./package.json').versionCode || 1")
-          RUN_NUM=${{ github.run_number }}
-          if [ "$BASE_CODE" -gt "$RUN_NUM" ]; then VCODE="$BASE_CODE"; else VCODE="$RUN_NUM"; fi
+          VCODE=$(node -p "require('./package.json').versionCode || 1")
           echo "name=$VNAME" >> "$GITHUB_OUTPUT"
           echo "code=$VCODE" >> "$GITHUB_OUTPUT"
           echo "apk=VM-Timeline-Notes-v${VNAME}.apk" >> "$GITHUB_OUTPUT"
