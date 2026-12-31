@@ -56,7 +56,7 @@ jobs:
             ./gradlew assembleDebug --no-daemon
             cp app/build/outputs/apk/debug/app-debug.apk ../vm-timeline-notes.apk
           fi
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: vm-timeline-notes-apk
           path: vm-timeline-notes.apk
