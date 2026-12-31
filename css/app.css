@@ -956,7 +956,7 @@ body.drawer-open { overflow: hidden; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.vm-drawer-ver, .vm-drawer-badge {
+.vm-drawer-badge {
   font-size: var(--vm-text-caption);
   padding: 2px 8px;
   border-radius: var(--vm-radius-pill);
@@ -1293,3 +1293,9 @@ body.drawer-open { overflow: hidden; }
 .focus-color-palette { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .focus-color-palette::-webkit-scrollbar { display: none; }
 .focus-color-palette .tc-swatch { flex-shrink: 0; }
+
+/* === v1.7.0: Balanced sidebar grid modifiers (no orphan pills) === */
+.vm-drawer-grid.is-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vm-drawer-grid.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vm-drawer-grid.is-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vm-drawer-grid.is-3 .vm-drawer-pill { font-size: var(--vm-text-caption); padding: 0 6px; gap: 4px; }

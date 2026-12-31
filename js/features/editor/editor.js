@@ -1,3 +1,4 @@
+import { CONFIG } from '../../config.js';
 import { el } from '../../core/dom.js';
 import { vmButton } from '../../core/ui/components.js';
 import { setIcon } from '../../core/ui/icons.js';
@@ -72,7 +73,7 @@ export function toolbar({ showAddSection = true } = {}) {
     const sel = getSelection();
     const savedRange = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
     paletteRow.hidden = true;
-    openColorPicker('#4D9EFF', {
+    openColorPicker(CONFIG.defaultCustomColor, {
       onApply: hex => applyColor(hex, savedRange),
       onReset: () => applyColor('', savedRange)
     });

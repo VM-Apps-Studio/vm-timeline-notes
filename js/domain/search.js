@@ -1,3 +1,4 @@
+import { CONFIG } from '../config.js';
 // शुद्ध search logic: हर हिस्सा अपनी तारीख से जाँचा जाता है
 const norm = s => s.normalize('NFC').toLocaleLowerCase();
 export const countIn = (text, q) => q ? norm(text).split(norm(q)).length - 1 : 0;
@@ -5,7 +6,7 @@ export const countIn = (text, q) => q ? norm(text).split(norm(q)).length - 1 : 0
 // तारीखें 'YYYY-MM-DD' (India समय), दोनों सिरे शामिल
 export function dateRange({ mode, from, to }) {
   if (!from) return [-Infinity, Infinity];
-  const start = d => Date.parse(`${d}T00:00:00+05:30`);
+  const start = d => Date.parse(`${d}T00:00:00${CONFIG.timeZoneOffset}`);
   const end = d => start(d) + 86400000 - 1;
   if (mode === 'upto') return [-Infinity, end(from)];
   if (mode === 'day') return [start(from), end(from)];

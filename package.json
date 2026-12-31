@@ -1,7 +1,7 @@
 {
   "name": "vm-timeline-notes",
-  "version": "1.6.3",
-  "versionCode": 11,
+  "version": "1.7.0",
+  "versionCode": 12,
   "private": true,
   "type": "module",
   "scripts": {

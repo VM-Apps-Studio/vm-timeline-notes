@@ -185,7 +185,7 @@ function noteMenu(id) {
     if (entry.customColor) picker.style.background = entry.customColor;
     picker.addEventListener('click', () => {
       closePopover();
-      openColorPicker(entry.customColor || '#4D9EFF', {
+      openColorPicker(entry.customColor || CONFIG.defaultCustomColor, {
         onApply: hex => changeById(eid, () => ({ color: 0, customColor: hex })),
         onReset: () => changeById(eid, () => ({ color: 0, customColor: '' }))
       });
@@ -255,7 +255,7 @@ function menu() {
 
   const date = vmInput({ type: 'date', 'aria-label': t('goDate') });
   date.onchange = () => {
-    const hit = date.value && nearest(onPage(), Date.parse(`${date.value}T12:00:00+05:30`));
+    const hit = date.value && nearest(onPage(), Date.parse(`${date.value}T12:00:00${CONFIG.timeZoneOffset}`));
     if (!hit) return;
     state.closed.clear(); closeDrawer(); shut(); refresh();
     document.querySelector(`[data-entry="${hit.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -274,7 +274,7 @@ function menu() {
   const pagesSection = el('section', { className: 'vm-drawer-sec' },
     el('h3', { className: 'vm-drawer-sec-title', textContent: t('pages') }),
     el('div', { className: 'vm-drawer-pages' }, ...pageButtons),
-    el('div', { className: 'vm-drawer-grid' },
+    el('div', { className: `vm-drawer-grid ${current.id === CONFIG.defaultPage ? 'is-3' : 'is-4'}` },
       drawerPill('plus', t('newPage'), 'newPage', { variant: 'primary' }),
       drawerPill('edit', t('rename'), 'rename'),
       drawerPill('lock', t(current.locked ? 'unlock' : 'lock'), 'lock'),
@@ -285,9 +285,11 @@ function menu() {
   const timelineSection = el('section', { className: 'vm-drawer-sec' },
     el('h3', { className: 'vm-drawer-sec-title', textContent: t('navTimeline') }),
     vmField(t('goDate'), date),
-    drawerItem('arrowUp', t('top'), 'top'),
-    drawerItem('arrowDown', t('bottom'), 'bottom'),
-    drawerItem(order() === 'new' ? 'sortAZ' : 'sortZA', t(order() === 'new' ? 'oldFirst' : 'newFirst'), 'order')
+    el('div', { className: 'vm-drawer-grid is-2' },
+      drawerPill('arrowUp', t('top'), 'top'),
+      drawerPill('arrowDown', t('bottom'), 'bottom')
+    ),
+    drawerItem('history', t(order() === 'new' ? 'oldFirst' : 'newFirst'), 'order')
   );
 
   const manageSection = el('section', { className: 'vm-drawer-sec' },
@@ -375,7 +377,6 @@ export const actions = {
   },
   async pin(id) {
     await changeById(id, e => ({ pinned: !e.pinned }));
-    if (isSheetOpen()) noteMenu(id);
   },
   async color(n) {
     await changeById(state.menuId, () => ({ color: Number(n), customColor: '' }));

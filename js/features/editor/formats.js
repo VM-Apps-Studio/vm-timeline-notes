@@ -54,11 +54,6 @@ function wrapSelection(createEl) {
   return Boolean(lastWrapped);
 }
 
-function highlight() {
-  const mark = at('mark');
-  if (mark) return mark.replaceWith(...mark.childNodes);
-  wrapSelection(() => document.createElement('mark'));
-}
 
 export function applyTextColor(color) {
   const existing = at('span[data-color]');
@@ -84,19 +79,17 @@ export function applyTextColor(color) {
   if (!wrapped && existing) paint(existing);
 }
 
-export const FORMAT_ROW_1 = [
+const FORMAT_ITEMS = [
   { id: 'undoEdit', label: '↶', run: () => exec('undo'), icon: 'undo' },
   { id: 'redoEdit', label: '↷', run: () => exec('redo'), icon: 'redo' },
   { id: 'bold', label: 'B', run: () => exec('bold'), active: () => document.queryCommandState?.('bold') },
   { id: 'italic', label: 'I', run: () => exec('italic'), icon: 'italic', active: () => document.queryCommandState?.('italic') },
   { id: 'underline', label: 'U', run: () => exec('underline'), icon: 'underline', active: () => document.queryCommandState?.('underline') },
   { id: 'heading', label: 'H', run: () => exec('formatBlock', at('h3') ? 'div' : 'h3'), active: () => Boolean(at('h3')) }
-];
-
-export const FORMAT_ROW_2 = [
+,
   { id: 'bullets', label: '•', run: () => list(false), icon: 'bullets', active: () => { const ul = at('ul'); return Boolean(ul && !ul.classList.contains('check')); } },
   { id: 'numbers', label: '1.', run: () => exec('insertOrderedList'), icon: 'numbers', active: () => Boolean(at('ol')) },
   { id: 'check', label: '☑', run: () => list(true), icon: 'check', active: () => Boolean(at('ul.check')) }
 ];
 
-export const FORMATS = [...FORMAT_ROW_1, ...FORMAT_ROW_2];
+export const FORMATS = FORMAT_ITEMS;
