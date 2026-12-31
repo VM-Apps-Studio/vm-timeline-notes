@@ -1,5 +1,7 @@
 // APK (Capacitor) और browser का अंतर सिर्फ़ इसी file में
 import { closeTopModal } from './ui/sheet.js';
+import { isDrawerOpen, closeDrawer } from './ui/drawer.js';
+import { isPopoverOpen, closePopover } from './ui/popover.js';
 
 export const isNative = () => Boolean(globalThis.Capacitor?.isNativePlatform?.());
 const plugin = name => globalThis.Capacitor.Plugins[name];
@@ -26,7 +28,9 @@ export async function checkForUpdates(lang = 'hi') {
 export function bindBackButton() {
   if (!isNative()) return;
   plugin('App').addListener('backButton', ({ canGoBack }) => {
+    if (isPopoverOpen()) { closePopover(); return; }
     if (closeTopModal()) return;
+    if (isDrawerOpen()) { closeDrawer(); return; }
     else if (canGoBack) history.back();
     else plugin('App').exitApp();
   });

@@ -9,6 +9,49 @@ import { page } from '../organize/store.js';
 import { query, isSearching } from '../search/panel.js';
 import { richBox, toolbar, syncToolbarState } from '../editor/editor.js';
 
+let revealObserver = null;
+let flipPending = false;
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+export function requestFlip() {
+  flipPending = true;
+}
+
+function getRevealObserver() {
+  if (typeof IntersectionObserver === 'undefined') return null;
+  if (!revealObserver) {
+    revealObserver = new IntersectionObserver(entries => {
+      for (const hit of entries) {
+        if (hit.isIntersecting) {
+          hit.target.classList.add('is-visible');
+          revealObserver.unobserve(hit.target);
+        }
+      }
+    }, { rootMargin: '0px 0px 48px 0px', threshold: 0.04 });
+  }
+  return revealObserver;
+}
+
+function setupScrollReveal(root, skipAnimation) {
+  const items = root.querySelectorAll('.entry');
+  if (skipAnimation || prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
+    for (const item of items) item.classList.add('is-visible');
+    return;
+  }
+  const obs = getRevealObserver();
+  const vh = window.innerHeight || 800;
+  for (const item of items) {
+    const rect = item.getBoundingClientRect();
+    if (rect.top < vh + 40 && rect.bottom > -40) {
+      item.classList.add('is-visible');
+    } else {
+      item.classList.add('is-reveal');
+      obs.observe(item);
+    }
+  }
+}
+
 let toastTimer;
 export function setStatus(text) {
   const node = document.querySelector('#focusEditor .status');
@@ -187,7 +230,36 @@ export function render(rows, state, onEdit, search) {
     if (!hidden) nodes.push(...groups.get(key).map(row => card(row)));
   }
   if (!rows.length) nodes.push(el('p', { className: 'empty', textContent: t(search ? 'noMatch' : 'empty') }));
+  const doFlip = flipPending && !prefersReducedMotion();
+  flipPending = false;
+  const firstRects = new Map();
+  if (doFlip) {
+    for (const node of root.querySelectorAll('.entry[data-entry]')) {
+      firstRects.set(node.dataset.entry, node.getBoundingClientRect().top);
+    }
+  }
+
   root.replaceChildren(...nodes);
+
+  if (doFlip && firstRects.size) {
+    for (const node of root.querySelectorAll('.entry[data-entry]')) {
+      node.classList.add('is-visible');
+      const prevTop = firstRects.get(node.dataset.entry);
+      if (prevTop === undefined) continue;
+      const dy = prevTop - node.getBoundingClientRect().top;
+      if (Math.abs(dy) < 2 || Math.abs(dy) > 1200) continue;
+      node.style.transition = 'none';
+      node.style.transform = `translate3d(0, ${dy}px, 0)`;
+      node.getBoundingClientRect(); // force layout commit
+      node.style.transition = 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)';
+      node.style.transform = '';
+      node.addEventListener('transitionend', () => {
+        node.style.transition = '';
+      }, { once: true });
+    }
+  } else {
+    setupScrollReveal(root, Boolean(openId));
+  }
 
   // Full-width Focus Editor open / close
   renderFocusEditor(activeRow?.entry || null, onEdit, activeRow?.outIds || null, search);

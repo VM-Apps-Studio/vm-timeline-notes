@@ -36,7 +36,7 @@ export function showLock() {
     input,
     vmButton(t('openApp'), '', '', { variant: 'primary', onclick: open }),
     note,
-    vmButton(t('forgot'), 'erase', '', { variant: 'ghost' })
+    vmButton(t('forgot'), 'eraseRecovery', '', { variant: 'ghost' })
   ));
   input.focus();
 }

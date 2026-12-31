@@ -62,3 +62,30 @@ Object.assign(STRINGS.en, {
   italic: 'Italic', underline: 'Underline', textColor: 'Text color',
   undoEdit: 'Undo', redoEdit: 'Redo', closeSearch: 'Close search', colorDefault: 'Default'
 });
+
+Object.assign(STRINGS.hi, {
+  navTimeline: 'टाइमलाइन', navManage: 'प्रबंधन', navApp: 'ऐप और अपडेट',
+  eraseTitle: 'सारा डेटा मिटाने की सुरक्षा जाँच',
+  eraseImpact: 'यह हमेशा के लिए मिट जाएगा:',
+  eraseTrashIn: 'Trash आइटम',
+  eraseBackupFirst: 'पहले Backup सेव करें',
+  eraseBackupDone: 'Backup सेव हो गया है।',
+  eraseTypeHint: 'पुष्टि करने के लिए नीचे DELETE लिखें:',
+  eraseHoldHint: 'अंतिम चरण: मिटाने के लिए बटन को 3 सेकंड दबाए रखें।',
+  eraseHoldBtn: 'मिटाने के लिए 3 सेकंड दबाए रखें',
+  eraseHolding: 'दबाए रखें…',
+  eraseNeedPin: 'सारा डेटा मिटाने के लिए पहले वर्तमान PIN डालें।'
+});
+Object.assign(STRINGS.en, {
+  navTimeline: 'Timeline', navManage: 'Manage', navApp: 'App & Updates',
+  eraseTitle: 'Protected Erase All Check',
+  eraseImpact: 'This will be permanently deleted:',
+  eraseTrashIn: 'Trash items',
+  eraseBackupFirst: 'Save Backup First',
+  eraseBackupDone: 'Backup saved.',
+  eraseTypeHint: 'Type DELETE below to unlock:',
+  eraseHoldHint: 'Final step: Press and hold for 3 seconds to erase.',
+  eraseHoldBtn: 'Hold 3s to Erase All',
+  eraseHolding: 'Keep holding…',
+  eraseNeedPin: 'Enter your current PIN first to erase all data.'
+});

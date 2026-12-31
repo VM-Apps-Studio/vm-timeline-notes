@@ -6,6 +6,7 @@ import { el } from '../../core/dom.js';
 import { vmButton, vmChip, vmInput, vmSectionCard, vmActionRow } from '../../core/ui/components.js';
 import { vmAlert, vmConfirm, vmPrompt } from '../../core/ui/dialogs.js';
 import { openSheet, shut } from '../../core/ui/sheet.js';
+import { closeDrawer } from '../../core/ui/drawer.js';
 import { aliveEntries, pageEntries, findEntry, todayIso } from '../../core/ui/selectors.js';
 import { t, prefs, currentLang } from '../../i18n/index.js';
 import { query, isSearching } from '../search/panel.js';
@@ -40,6 +41,7 @@ async function restore(file) {
   location.reload();
 }
 export function settingsSheet() {
+  closeDrawer();
   const last = Number(prefs.get('lastBackup', '0'));
   const file = vmInput({ type: 'file', id: 'restoreFile', accept: '.json,application/json' });
   file.onchange = () => file.files[0] && restore(file.files[0]).catch(() => vmAlert(t('failed')));
@@ -84,9 +86,129 @@ export function remind() {
   if (alive().length && Date.now() - Number(prefs.get('lastBackup', '0')) > 7 * 86400000)
     showToast(t('backupDue'), { label: t('backup'), action: 'backup' });
 }
+async function exportBackupFile() {
+  await flush();
+  const settings = { lang: currentLang(), theme: prefs.get('theme', ''), order: prefs.get('order', 'new') };
+  await giveFile(`vm-timeline-notes-backup-${today()}.json`, makeBackup(state.entries, pages(), settings), 'application/json');
+  prefs.set('lastBackup', String(Date.now()));
+}
+
+async function eraseGuard({ skipPin = false } = {}) {
+  // Layer 4: If PIN lock is active (and not using Lock-screen recovery), verify current PIN first
+  if (!skipPin && hasPin()) {
+    const pin = await vmPrompt(t('eraseNeedPin'), '', { type: 'password', inputMode: 'numeric', title: t('eraseTitle') });
+    if (pin === null) return;
+    if (!await checkPin(pin)) return vmAlert(t('wrongPin'));
+  }
+
+  // Layer 1: Live impact summary
+  const totalPages = pages().length;
+  const totalNotes = alive().length;
+  const totalTrash = state.entries.filter(e => e.deletedAt).length;
+
+  const impact = el('div', { className: 'vm-erase-impact' },
+    el('strong', { textContent: t('eraseImpact') }),
+    el('p', { className: 'vm-muted', textContent: `${totalPages} ${t('pagesIn')} · ${totalNotes} ${t('entriesIn')} · ${totalTrash} ${t('eraseTrashIn')}` })
+  );
+
+  // Layer 2: 1-tap pre-erase safety backup
+  const backupStatus = el('p', { className: 'vm-muted vm-erase-status', role: 'status', textContent: '' });
+  const backupBtn = el('button', {
+    type: 'button',
+    className: 'vm-btn vm-btn-secondary vm-btn-block',
+    textContent: t('eraseBackupFirst')
+  });
+  backupBtn.onclick = async () => {
+    try {
+      await exportBackupFile();
+      backupStatus.textContent = t('eraseBackupDone');
+    } catch {
+      backupStatus.textContent = t('failed');
+    }
+  };
+
+  // Layer 3: Type DELETE + 3-second Hold-to-Erase gate
+  const typeInput = vmInput({
+    type: 'text',
+    placeholder: 'DELETE',
+    autocomplete: 'off',
+    autocapitalize: 'characters',
+    'aria-label': t('eraseTypeHint')
+  });
+
+  const holdFill = el('span', { className: 'vm-hold-fill', 'aria-hidden': 'true' });
+  const holdText = el('span', { className: 'vm-hold-text', textContent: t('eraseHoldBtn') });
+  const holdBtn = el('button', {
+    type: 'button',
+    className: 'vm-btn vm-btn-danger vm-btn-block vm-hold-btn',
+    disabled: true
+  }, holdFill, holdText);
+
+  const HOLD_MS = 3000;
+  let rafId = 0;
+  let holdStart = 0;
+  let wiped = false;
+
+  const resetHold = () => {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+    holdStart = 0;
+    holdFill.style.transform = 'scaleX(0)';
+    if (!wiped) holdText.textContent = t('eraseHoldBtn');
+  };
+
+  const executeWipe = async () => {
+    if (wiped) return;
+    wiped = true;
+    holdBtn.disabled = true;
+    await repository.restore([], []);
+    try { localStorage.clear(); } catch {}
+    location.reload();
+  };
+
+  const tickHold = now => {
+    const pct = Math.min(1, (now - holdStart) / HOLD_MS);
+    holdFill.style.transform = `scaleX(${pct})`;
+    if (pct >= 1) {
+      executeWipe();
+      return;
+    }
+    rafId = requestAnimationFrame(tickHold);
+  };
+
+  typeInput.oninput = () => {
+    const unlocked = typeInput.value.trim().toUpperCase() === 'DELETE';
+    holdBtn.disabled = !unlocked;
+    if (!unlocked) resetHold();
+  };
+
+  holdBtn.addEventListener('pointerdown', e => {
+    if (holdBtn.disabled || wiped) return;
+    e.preventDefault();
+    holdStart = performance.now();
+    holdText.textContent = t('eraseHolding');
+    rafId = requestAnimationFrame(tickHold);
+  });
+  for (const evt of ['pointerup', 'pointerleave', 'pointercancel']) {
+    holdBtn.addEventListener(evt, () => { if (!wiped) resetHold(); });
+  }
+
+  openSheet(t('eraseTitle'),
+    vmSectionCard(impact, backupBtn, backupStatus),
+    vmSectionCard(
+      el('p', { className: 'vm-erase-hint', textContent: t('eraseTypeHint') }),
+      typeInput,
+      el('p', { className: 'vm-muted', textContent: t('eraseHoldHint') }),
+      holdBtn
+    )
+  );
+  typeInput.focus();
+}
+
 export const settingsActions = {
   settings: settingsSheet, backup, print,
   async checkUpdate() {
+    closeDrawer();
     const handled = await checkForUpdates(currentLang());
     if (!handled) showToast(t('updateNativeOnly'));
   },
@@ -116,13 +238,8 @@ export const settingsActions = {
     }
     settingsSheet();
   },
-  async erase() {
-    if (!await vmConfirm(t('eraseAsk'), { danger: true, confirmLabel: t('erase') })) return;
-    if (!await vmConfirm(t('replaceSure'), { danger: true, confirmLabel: t('erase') })) return;
-    await repository.restore([], []);
-    try { localStorage.clear(); } catch {}
-    location.reload();
-  },
+  erase: () => eraseGuard({ skipPin: false }),
+  eraseRecovery: () => eraseGuard({ skipPin: true }),
   async jumpTo(id) {
     const entry = findEntry(state.entries, id);
     if (entry.pageId !== currentId()) await actions.openPage(entry.pageId);

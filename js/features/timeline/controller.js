@@ -7,11 +7,14 @@ import { el } from '../../core/dom.js';
 import { vmButton, vmChip, vmInput, vmField, vmSectionCard, vmActionRow } from '../../core/ui/components.js';
 import { vmConfirm, vmPrompt } from '../../core/ui/dialogs.js';
 import { openSheet, shut, isSheetOpen } from '../../core/ui/sheet.js';
+import { openDrawer, closeDrawer } from '../../core/ui/drawer.js';
+import { openPopover, closePopover } from '../../core/ui/popover.js';
+import { setIcon } from '../../core/ui/icons.js';
 import { aliveEntries, pageEntries, findEntry, yearOf } from '../../core/ui/selectors.js';
 import { t, prefs } from '../../i18n/index.js';
 import { query, isSearching } from '../search/panel.js';
 import { pages, page, currentId, setCurrent, loadPages, savePage, removePage } from '../organize/store.js';
-import { render, setStatus, showToast, stampText } from './view.js';
+import { render, setStatus, showToast, stampText, requestFlip } from './view.js';
 
 export const state = { entries: [], openId: null, menuId: null, closed: new Set() };
 let timer, queue = Promise.resolve();
@@ -112,6 +115,7 @@ async function switchPage(id) {
   scrollTo(0, Number(prefs.get(`y:${id}`, '0')));
 }
 const trash = () => {
+  closeDrawer();
   const items = state.entries.filter(e => e.deletedAt).map(e =>
     vmSectionCard(
       el('p', { className: 'vm-trash-row', textContent: headingOf(e) || t('untitled') }),
@@ -123,66 +127,126 @@ const trash = () => {
   );
   openSheet(t('trash'), ...(items.length ? items : [el('p', { className: 'vm-muted', textContent: t('empty') })]));
 };
+function popItem(iconName, label, action, dataId = '', { danger = false } = {}) {
+  const ico = el('span', { className: 'vm-pop-ico' });
+  setIcon(ico, iconName, 18);
+  const btn = el('button', {
+    type: 'button',
+    role: 'menuitem',
+    className: `vm-pop-item${danger ? ' is-danger' : ''}`,
+    'data-action': action,
+    ...(dataId ? { 'data-id': dataId } : {})
+  },
+    ico,
+    el('span', { className: 'vm-pop-label', textContent: label })
+  );
+  btn.addEventListener('click', () => closePopover());
+  return btn;
+}
+
+function findMenuAnchor(eid) {
+  if (state.openId === eid) {
+    const focusBtn = document.querySelector('#focusEditor .focus-bar [data-action="noteMenu"]');
+    if (focusBtn) return focusBtn;
+  }
+  return document.querySelector(`[data-entry="${eid}"] .card-more-btn`)
+    || document.querySelector(`[data-action="noteMenu"][data-id="${eid}"]`);
+}
+
+function accessLogSheet(id) {
+  const eid = targetId(id);
+  const entry = find(eid);
+  if (!entry) return;
+  closePopover();
+  const logRows = [...(entry.log || [])].reverse().map(e => el('li', { textContent: `${t(e.type)}: ${stampText(e.at)}` }));
+  openSheet(t('log'),
+    vmSectionCard(
+      el('ul', { className: 'vm-log-list' }, ...logRows, el('li', { textContent: `${t('created')}: ${stampText(entry.createdAt)}` }))
+    )
+  );
+}
+
 function noteMenu(id) {
   const eid = targetId(id);
   const entry = find(eid);
   if (!entry) return;
   state.menuId = eid;
   const readOnly = locked(entry.pageId);
-  const logRows = [...(entry.log || [])].reverse().map(e => el('li', { textContent: `${t(e.type)}: ${stampText(e.at)}` }));
+  const anchor = findMenuAnchor(eid);
 
-  const picker = el('input', {
-    type: 'color',
-    className: 'custom-color-picker',
-    value: entry.customColor || '#4D9EFF',
-    'aria-label': t('color')
-  });
-  picker.onchange = async () => {
-    await changeById(eid, () => ({ color: 0, customColor: picker.value }));
-    if (isSheetOpen()) noteMenu(eid);
-  };
+  const colorRow = readOnly ? null : (() => {
+    const picker = el('input', {
+      type: 'color',
+      className: 'custom-color-picker vm-pop-picker',
+      value: entry.customColor || '#4D9EFF',
+      'aria-label': t('color')
+    });
+    picker.onchange = async () => {
+      await changeById(eid, () => ({ color: 0, customColor: picker.value }));
+      closePopover();
+    };
+    const dots = [0, 1, 2, 3, 4, 5].map(n => {
+      const btn = vmButton('', 'color', String(n), {
+        variant: 'plain',
+        className: `dot c${n}${!entry.customColor && (entry.color || 0) === n ? ' dot-active' : ''}`,
+        ariaLabel: `${t('color')} ${n}`
+      });
+      btn.addEventListener('click', () => closePopover());
+      return btn;
+    });
+    return el('div', { className: 'vm-pop-colors' }, ...dots, picker);
+  })();
 
-  openSheet(headingOf(entry) || t('more'),
-    readOnly ? null : vmSectionCard(
-      el('p', { className: 'vm-muted', textContent: t('color') }),
-      vmActionRow(
-        ...[0, 1, 2, 3, 4, 5].map(n => vmButton('', 'color', String(n), {
-          variant: 'plain',
-          className: `dot c${n}${!entry.customColor && (entry.color || 0) === n ? ' dot-active' : ''}`,
-          ariaLabel: `${t('color')} ${n}`
-        })),
-        picker
-      )
-    ),
-    vmSectionCard(
-      vmActionRow(
-        readOnly ? null : vmChip(t(entry.pinned ? 'unpin' : 'pin'), 'pin', entry.id, { selected: Boolean(entry.pinned) }),
-        readOnly ? null : vmChip(t('tags'), 'tags', entry.id, { utility: true }),
-        readOnly ? null : vmChip(t('move'), 'moveMenu', entry.id, { utility: true }),
-        vmChip(t('share'), 'share', entry.id, { utility: true })
-      )
-    ),
-    vmSectionCard(
-      el('details', { className: 'log' },
-        el('summary', { textContent: t('log') }),
-        el('ul', {}, ...logRows, el('li', { textContent: `${t('created')}: ${stampText(entry.createdAt)}` }))
-      )
-    ),
-    readOnly ? null : vmSectionCard(
-      vmActionRow(
-        vmButton(t('del'), 'delete', entry.id, { variant: 'danger' })
-      )
-    )
+  const divider = () => el('div', { className: 'vm-pop-div', role: 'separator' });
+
+  openPopover(anchor,
+    colorRow,
+    colorRow ? divider() : null,
+    readOnly ? null : popItem(entry.pinned ? 'pinFilled' : 'pin', t(entry.pinned ? 'unpin' : 'pin'), 'pin', entry.id),
+    readOnly ? null : popItem('tag', t('tags'), 'tags', entry.id),
+    readOnly ? null : popItem('move', t('move'), 'moveMenu', entry.id),
+    popItem('share', t('share'), 'share', entry.id),
+    popItem('history', t('log'), 'accessLog', entry.id),
+    readOnly ? null : divider(),
+    readOnly ? null : popItem('trash', t('del'), 'delete', entry.id, { danger: true })
   );
 }
+function drawerItem(iconName, label, action, dataId = '', extra = null) {
+  const ico = el('span', { className: 'vm-drawer-ico' });
+  setIcon(ico, iconName, 18);
+  const btn = el('button', {
+    type: 'button',
+    className: 'vm-drawer-item',
+    'data-action': action,
+    ...(dataId ? { 'data-id': dataId } : {})
+  },
+    ico,
+    el('span', { className: 'vm-drawer-label', textContent: label }),
+    extra || ''
+  );
+  return btn;
+}
+
 function menu() {
+  const closeBtn = vmButton('', 'closeDrawer', '', { variant: 'icon', ariaLabel: t('close') });
+  setIcon(closeBtn, 'close', 19);
+
+  const header = el('div', { className: 'vm-drawer-head' },
+    el('div', { className: 'vm-drawer-brand' },
+      el('strong', { textContent: 'VM Timeline Notes' }),
+      el('span', { className: 'vm-drawer-ver', textContent: 'v1.6.1' })
+    ),
+    closeBtn
+  );
+
   const date = vmInput({ type: 'date', 'aria-label': t('goDate') });
   date.onchange = () => {
     const hit = date.value && nearest(onPage(), Date.parse(`${date.value}T12:00:00+05:30`));
     if (!hit) return;
-    state.closed.clear(); shut(); refresh();
-    document.querySelector(`[data-entry="${hit.id}"]`)?.scrollIntoView({ block: 'center' });
+    state.closed.clear(); closeDrawer(); shut(); refresh();
+    document.querySelector(`[data-entry="${hit.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
+
   const current = page(currentId());
   const pageButtons = pages().map(p => {
     const list = alive().filter(e => e.pageId === p.id).map(e => e.createdAt);
@@ -192,29 +256,41 @@ function menu() {
       block: true
     });
   });
-  openSheet(t('pages'),
-    vmSectionCard(...pageButtons),
-    vmSectionCard(
-      vmActionRow(
-        vmButton(t('newPage'), 'newPage', '', { variant: 'primary' }),
-        vmButton(t('rename'), 'rename', '', { variant: 'secondary' }),
-        vmButton(t(current.locked ? 'unlock' : 'lock'), 'lock', '', { variant: 'secondary' }),
-        current.id === CONFIG.defaultPage ? null : vmButton(t('delPage'), 'delPage', '', { variant: 'danger' })
-      )
-    ),
-    vmSectionCard(vmField(t('goDate'), date)),
-    vmSectionCard(
-      vmActionRow(
-        vmChip(t('top'), 'top', '', { utility: true }),
-        vmChip(t('bottom'), 'bottom', '', { utility: true }),
-        vmChip(t(order() === 'new' ? 'oldFirst' : 'newFirst'), 'order', '', { utility: true })
-      ),
-      vmActionRow(
-        vmButton(t('trash'), 'trash', '', { variant: 'secondary' }),
-        vmButton(t('settings'), 'settings', '', { variant: 'secondary' })
-      )
+
+  const pagesSection = el('section', { className: 'vm-drawer-sec' },
+    el('h3', { className: 'vm-drawer-sec-title', textContent: t('pages') }),
+    el('div', { className: 'vm-drawer-pages' }, ...pageButtons),
+    vmActionRow(
+      vmButton(t('newPage'), 'newPage', '', { variant: 'primary' }),
+      vmButton(t('rename'), 'rename', '', { variant: 'secondary' }),
+      vmButton(t(current.locked ? 'unlock' : 'lock'), 'lock', '', { variant: 'secondary' }),
+      current.id === CONFIG.defaultPage ? null : vmButton(t('delPage'), 'delPage', '', { variant: 'danger' })
     )
   );
+
+  const timelineSection = el('section', { className: 'vm-drawer-sec' },
+    el('h3', { className: 'vm-drawer-sec-title', textContent: t('navTimeline') }),
+    vmField(t('goDate'), date),
+    vmActionRow(
+      vmChip(t('top'), 'top', '', { utility: true }),
+      vmChip(t('bottom'), 'bottom', '', { utility: true }),
+      vmChip(t(order() === 'new' ? 'oldFirst' : 'newFirst'), 'order', '', { utility: true })
+    )
+  );
+
+  const manageSection = el('section', { className: 'vm-drawer-sec' },
+    el('h3', { className: 'vm-drawer-sec-title', textContent: t('navManage') }),
+    drawerItem('trash', t('trash'), 'trash'),
+    drawerItem('settings', t('settings'), 'settings')
+  );
+
+  const appSection = el('section', { className: 'vm-drawer-sec vm-drawer-sec-last' },
+    el('h3', { className: 'vm-drawer-sec-title', textContent: t('navApp') }),
+    drawerItem('update', t('checkUpdate'), 'checkUpdate', '',
+      el('span', { className: 'vm-drawer-badge', textContent: 'v1.6.1' }))
+  );
+
+  openDrawer(header, pagesSection, timelineSection, manageSection, appSection);
 }
 const ask = async (label, value = '') => ((await vmPrompt(label, value)) || '').trim();
 
@@ -242,6 +318,7 @@ export const actions = {
   },
   noteMenu,
   sortAlpha() {
+    requestFlip();
     const cur = order();
     const next = cur === 'az' ? 'za' : cur === 'za' ? 'new' : 'az';
     prefs.set('order', next);
@@ -290,7 +367,7 @@ export const actions = {
   },
   async color(n) {
     await changeById(state.menuId, () => ({ color: Number(n), customColor: '' }));
-    if (isSheetOpen()) noteMenu(state.menuId);
+    closePopover();
   },
   async tags(id) {
     const eid = targetId(id);
@@ -317,7 +394,7 @@ export const actions = {
     state.menuId = null;
   },
   month(key) { state.closed.has(key) ? state.closed.delete(key) : state.closed.add(key); return close(); },
-  menu, trash, shut,
+  menu, closeDrawer, accessLog: accessLogSheet, trash, shut,
   openPage: switchPage,
   async newPage() {
     const name = await ask(t('pageAsk'), yearOf(Date.now()));
@@ -344,7 +421,7 @@ export const actions = {
     await removePage(id);
     await switchPage(CONFIG.defaultPage);
   },
-  top() { shut(); scrollTo(0, 0); },
-  bottom() { shut(); scrollTo(0, document.documentElement.scrollHeight); },
-  order() { prefs.set('order', order() === 'new' ? 'old' : 'new'); refresh(); menu(); }
+  top() { closeDrawer(); shut(); scrollTo(0, 0); },
+  bottom() { closeDrawer(); shut(); scrollTo(0, document.documentElement.scrollHeight); },
+  order() { requestFlip(); prefs.set('order', order() === 'new' ? 'old' : 'new'); closeDrawer(); refresh(); }
 };
