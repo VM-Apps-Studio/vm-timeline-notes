@@ -9,6 +9,7 @@ import { vmConfirm, vmPrompt } from '../../core/ui/dialogs.js';
 import { openSheet, shut, isSheetOpen } from '../../core/ui/sheet.js';
 import { openDrawer, closeDrawer } from '../../core/ui/drawer.js';
 import { openPopover, closePopover } from '../../core/ui/popover.js';
+import { openColorPicker } from '../../core/ui/colorPicker.js';
 import { setIcon } from '../../core/ui/icons.js';
 import { aliveEntries, pageEntries, findEntry, yearOf } from '../../core/ui/selectors.js';
 import { t, prefs } from '../../i18n/index.js';
@@ -175,16 +176,20 @@ function noteMenu(id) {
   const anchor = findMenuAnchor(eid);
 
   const colorRow = readOnly ? null : (() => {
-    const picker = el('input', {
-      type: 'color',
-      className: 'custom-color-picker vm-pop-picker',
-      value: entry.customColor || '#4D9EFF',
-      'aria-label': t('color')
+    const picker = el('button', {
+      type: 'button',
+      className: 'vm-pop-picker-btn',
+      'aria-label': t('color'),
+      title: t('color')
     });
-    picker.onchange = async () => {
-      await changeById(eid, () => ({ color: 0, customColor: picker.value }));
+    if (entry.customColor) picker.style.background = entry.customColor;
+    picker.addEventListener('click', () => {
       closePopover();
-    };
+      openColorPicker(entry.customColor || '#4D9EFF', {
+        onApply: hex => changeById(eid, () => ({ color: 0, customColor: hex })),
+        onReset: () => changeById(eid, () => ({ color: 0, customColor: '' }))
+      });
+    });
     const dots = [0, 1, 2, 3, 4, 5].map(n => {
       const btn = vmButton('', 'color', String(n), {
         variant: 'plain',
@@ -227,14 +232,23 @@ function drawerItem(iconName, label, action, dataId = '', extra = null) {
   return btn;
 }
 
+function drawerPill(iconName, label, action, { variant = 'neutral' } = {}) {
+  const ico = el('span', { className: 'vm-dpill-ico' });
+  setIcon(ico, iconName, 16);
+  return el('button', {
+    type: 'button',
+    className: `vm-drawer-pill is-${variant}`,
+    'data-action': action
+  }, ico, el('span', { textContent: label }));
+}
+
 function menu() {
   const closeBtn = vmButton('', 'closeDrawer', '', { variant: 'icon', ariaLabel: t('close') });
   setIcon(closeBtn, 'close', 19);
 
   const header = el('div', { className: 'vm-drawer-head' },
     el('div', { className: 'vm-drawer-brand' },
-      el('strong', { textContent: 'VM Timeline Notes' }),
-      el('span', { className: 'vm-drawer-ver', textContent: 'v1.6.1' })
+      el('strong', { textContent: 'VM Timeline Notes' })
     ),
     closeBtn
   );
@@ -260,22 +274,20 @@ function menu() {
   const pagesSection = el('section', { className: 'vm-drawer-sec' },
     el('h3', { className: 'vm-drawer-sec-title', textContent: t('pages') }),
     el('div', { className: 'vm-drawer-pages' }, ...pageButtons),
-    vmActionRow(
-      vmButton(t('newPage'), 'newPage', '', { variant: 'primary' }),
-      vmButton(t('rename'), 'rename', '', { variant: 'secondary' }),
-      vmButton(t(current.locked ? 'unlock' : 'lock'), 'lock', '', { variant: 'secondary' }),
-      current.id === CONFIG.defaultPage ? null : vmButton(t('delPage'), 'delPage', '', { variant: 'danger' })
+    el('div', { className: 'vm-drawer-grid' },
+      drawerPill('plus', t('newPage'), 'newPage', { variant: 'primary' }),
+      drawerPill('edit', t('rename'), 'rename'),
+      drawerPill('lock', t(current.locked ? 'unlock' : 'lock'), 'lock'),
+      current.id === CONFIG.defaultPage ? null : drawerPill('trash', t('delPage'), 'delPage', { variant: 'danger' })
     )
   );
 
   const timelineSection = el('section', { className: 'vm-drawer-sec' },
     el('h3', { className: 'vm-drawer-sec-title', textContent: t('navTimeline') }),
     vmField(t('goDate'), date),
-    vmActionRow(
-      vmChip(t('top'), 'top', '', { utility: true }),
-      vmChip(t('bottom'), 'bottom', '', { utility: true }),
-      vmChip(t(order() === 'new' ? 'oldFirst' : 'newFirst'), 'order', '', { utility: true })
-    )
+    drawerItem('arrowUp', t('top'), 'top'),
+    drawerItem('arrowDown', t('bottom'), 'bottom'),
+    drawerItem(order() === 'new' ? 'sortAZ' : 'sortZA', t(order() === 'new' ? 'oldFirst' : 'newFirst'), 'order')
   );
 
   const manageSection = el('section', { className: 'vm-drawer-sec' },
@@ -287,7 +299,7 @@ function menu() {
   const appSection = el('section', { className: 'vm-drawer-sec vm-drawer-sec-last' },
     el('h3', { className: 'vm-drawer-sec-title', textContent: t('navApp') }),
     drawerItem('update', t('checkUpdate'), 'checkUpdate', '',
-      el('span', { className: 'vm-drawer-badge', textContent: 'v1.6.1' }))
+      el('span', { className: 'vm-drawer-badge', textContent: `v${CONFIG.appVersion}` }))
   );
 
   openDrawer(header, pagesSection, timelineSection, manageSection, appSection);

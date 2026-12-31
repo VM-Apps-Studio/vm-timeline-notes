@@ -33,7 +33,7 @@ async function restore(file) {
   try { data = parseBackup(await file.text()); } catch { return vmAlert(t('badFile')); }
   if (!await vmConfirm(`${data.entries.length} ${t('entriesIn')}, ${data.pages.length} ${t('pagesIn')}. ${t('restoreAsk')}`, { title: t('restore') })) return;
   await flush();
-  const replace = await vmConfirm(t('replaceAsk'), { title: t('restore'), confirmLabel: 'Replace', cancelLabel: 'Merge' });
+  const replace = await vmConfirm(t('replaceAsk'), { title: t('restore'), confirmLabel: t('replace'), cancelLabel: t('merge') });
   if (replace && !await vmConfirm(t('replaceSure'), { danger: true, title: t('restore') })) return;
   await repository.restore(replace ? data.entries : merge(state.entries, data.entries),
     replace ? data.pages : merge(pages(), data.pages));
@@ -215,11 +215,14 @@ export const settingsActions = {
   txt: () => giveFile(`vm-timeline-notes-${today()}.txt`, toText(onPage()), 'text/plain'),
   csv: () => giveFile(`vm-timeline-notes-${today()}.csv`, toCsv(isSearching()
     ? searchEntries(query.all ? alive() : onPage(), query) : onPage().map(entry => ({ entry })), id => page(id)?.name), 'text/csv'),
-  async share() {
-    const text = toText([findEntry(state.entries, state.openId)]);
+  async share(id) {
+    const target = findEntry(state.entries, id || state.openId || state.menuId);
+    if (!target) return showToast(t('actionFailed'));
+    const text = toText([target]);
     if (isNative()) await shareText(text);
     else if (navigator.share) await navigator.share({ text }).catch(() => {});
-    else { await navigator.clipboard.writeText(text); showToast(t('copied')); }
+    else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); showToast(t('copied')); }
+    else showToast(t('actionFailed'));
   },
   async pinLock() {
     if (hasPin()) {

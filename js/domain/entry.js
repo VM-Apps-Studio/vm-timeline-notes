@@ -16,12 +16,20 @@ export function headingOf(entry) {
   return Array.from(words).slice(0, CONFIG.titleChars).join('');
 }
 export const isEmpty = e => !e.customTitle.trim() && e.blocks.every(b => !b.text.trim());
+function activeLocale() {
+  try {
+    const lang = globalThis.localStorage?.getItem('lang');
+    if (lang === 'en') return CONFIG.locales?.en || 'en-IN';
+    if (lang === 'hi') return CONFIG.locales?.hi || CONFIG.locale;
+  } catch {}
+  return CONFIG.locale;
+}
 export function formatParts(ts) {
   const d = new Date(ts), tz = { timeZone: CONFIG.timeZone };
   return {
     date: d.toLocaleDateString('en-GB', tz),
     time: d.toLocaleTimeString('en-US', { ...tz, hour: 'numeric', minute: '2-digit' }),
-    month: d.toLocaleDateString(CONFIG.locale, { ...tz, month: 'long', year: 'numeric' })
+    month: d.toLocaleDateString(activeLocale(), { ...tz, month: 'long', year: 'numeric' })
   };
 }
 

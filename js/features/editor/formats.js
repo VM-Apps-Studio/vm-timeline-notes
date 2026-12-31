@@ -66,16 +66,22 @@ export function applyTextColor(color) {
     if (existing) existing.replaceWith(...existing.childNodes);
     return;
   }
+  const isHex = /^#[0-9a-fA-F]{6}$/.test(color);
+  const paint = span => {
+    span.setAttribute('data-color', color);
+    if (isHex) span.style.color = color;
+    else span.style.removeProperty('color');
+  };
   if (existing && getSelection()?.isCollapsed) {
-    existing.setAttribute('data-color', color);
+    paint(existing);
     return;
   }
   const wrapped = wrapSelection(() => {
     const span = document.createElement('span');
-    span.setAttribute('data-color', color);
+    paint(span);
     return span;
   });
-  if (!wrapped && existing) existing.setAttribute('data-color', color);
+  if (!wrapped && existing) paint(existing);
 }
 
 export const FORMAT_ROW_1 = [
@@ -84,8 +90,7 @@ export const FORMAT_ROW_1 = [
   { id: 'bold', label: 'B', run: () => exec('bold'), active: () => document.queryCommandState?.('bold') },
   { id: 'italic', label: 'I', run: () => exec('italic'), icon: 'italic', active: () => document.queryCommandState?.('italic') },
   { id: 'underline', label: 'U', run: () => exec('underline'), icon: 'underline', active: () => document.queryCommandState?.('underline') },
-  { id: 'heading', label: 'H', run: () => exec('formatBlock', at('h3') ? 'div' : 'h3'), active: () => Boolean(at('h3')) },
-  { id: 'highlight', label: '🖍', run: highlight, icon: 'highlight', active: () => Boolean(at('mark')) }
+  { id: 'heading', label: 'H', run: () => exec('formatBlock', at('h3') ? 'div' : 'h3'), active: () => Boolean(at('h3')) }
 ];
 
 export const FORMAT_ROW_2 = [

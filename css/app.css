@@ -1129,3 +1129,167 @@ body.drawer-open { overflow: hidden; }
 .bar h1 { font-size: clamp(14.5px, 4vw, 17px); letter-spacing: -0.01em; }
 .bar-actions { gap: 0; }
 .bar-icon-btn { width: 34px; min-width: 34px; height: 34px; min-height: 34px; }
+
+/* === v1.6.2: Modern Sidebar Pill Grid === */
+.vm-drawer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--vm-space-2);
+  margin-top: var(--vm-space-1);
+}
+.vm-drawer-pill {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 var(--vm-space-2);
+  border-radius: var(--vm-radius-md);
+  border: var(--vm-border-w) solid var(--vm-divider);
+  background: var(--vm-card);
+  color: var(--vm-ink);
+  font: inherit;
+  font-size: var(--vm-text-label);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vm-drawer-pill.is-primary {
+  background: var(--vm-primary);
+  color: var(--vm-on-primary);
+  border-color: var(--vm-primary);
+}
+.vm-drawer-pill.is-danger {
+  color: var(--vm-error);
+  border-color: color-mix(in srgb, var(--vm-error) 40%, var(--vm-divider));
+}
+.vm-drawer-pill:active { opacity: 0.85; }
+.vm-dpill-ico { display: inline-flex; align-items: center; flex-shrink: 0; }
+
+/* === v1.6.2: Popover custom color wheel button === */
+.vm-pop-picker-btn {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  border-radius: 50%;
+  border: var(--vm-border-w) solid var(--vm-outline);
+  background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+  padding: 0;
+  cursor: pointer;
+}
+
+/* === v1.6.2: Modern 2D Square Color Picker === */
+.vm-cp-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vm-space-3);
+}
+.vm-cp-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 10 / 7;
+  border-radius: var(--vm-radius-md);
+  overflow: hidden;
+  border: var(--vm-border-w) solid var(--vm-divider);
+  touch-action: none;
+  cursor: crosshair;
+}
+.vm-cp-square {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.vm-cp-thumb {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2.5px solid white;
+  box-shadow: 0 1px 4px color-mix(in srgb, black 45%, transparent);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.vm-cp-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--vm-text-caption);
+  color: var(--vm-muted);
+}
+.vm-cp-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  border-radius: var(--vm-radius-pill);
+  border: var(--vm-border-w) solid var(--vm-divider);
+  outline: none;
+}
+.vm-cp-hue {
+  background: linear-gradient(to right, red, yellow, lime, cyan, blue, magenta, red);
+}
+.vm-cp-tone {
+  background: linear-gradient(to right, black, var(--vm-cp-base, white));
+}
+.vm-cp-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: white;
+  border: 2px solid var(--vm-primary);
+  box-shadow: var(--vm-shadow-btn);
+}
+.vm-cp-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--vm-space-3);
+  padding: var(--vm-space-2) var(--vm-space-3);
+  border-radius: var(--vm-radius-md);
+  background: var(--vm-card);
+  border: var(--vm-border-w) solid var(--vm-divider);
+}
+.vm-cp-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--vm-radius-sm);
+  border: var(--vm-border-w) solid var(--vm-outline);
+}
+.vm-cp-hex {
+  font-family: monospace;
+  font-size: var(--vm-text-label);
+  color: var(--vm-ink);
+  font-weight: 600;
+}
+.vm-cp-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vm-space-2);
+}
+.vm-cp-right {
+  display: flex;
+  align-items: center;
+  gap: var(--vm-space-2);
+}
+
+/* === v1.6.3: Sleek Single-Row Scrollable Formatting Toolbar === */
+.focus-toolbar-1row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: var(--vm-space-1) var(--vm-space-2);
+}
+.focus-toolbar-1row::-webkit-scrollbar { display: none; }
+.focus-toolbar-1row .focus-tool-btn { flex-shrink: 0; }
+.focus-toolbar-1row .focus-tool-pill { margin-left: var(--vm-space-1); }
+.focus-color-palette { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.focus-color-palette::-webkit-scrollbar { display: none; }
+.focus-color-palette .tc-swatch { flex-shrink: 0; }

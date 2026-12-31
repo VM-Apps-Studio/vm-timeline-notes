@@ -89,3 +89,14 @@ Object.assign(STRINGS.en, {
   eraseHolding: 'Keep holding…',
   eraseNeedPin: 'Enter your current PIN first to erase all data.'
 });
+
+Object.assign(STRINGS.hi, {
+  cpHue: 'रंग (Hue)', cpTone: 'हल्का / गहरा (Tone)', cpApply: 'लगाएँ',
+  actionFailed: 'यह काम पूरा नहीं हो सका। कृपया दोबारा प्रयास करें।',
+  replace: 'बदलें', merge: 'मिलाएँ'
+});
+Object.assign(STRINGS.en, {
+  cpHue: 'Hue', cpTone: 'Light / Dark Tone', cpApply: 'Apply',
+  actionFailed: 'Could not complete this action. Please try again.',
+  replace: 'Replace', merge: 'Merge'
+});

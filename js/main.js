@@ -101,7 +101,7 @@ register({
     syncThemeColor();
   }
 });
-listen(err => { if (err.name === 'AbortError') return; console.error(err); showToast(t('failed')); });
+listen(err => { if (err.name === 'AbortError') return; console.error(err); showToast(t('actionFailed')); });
 addEventListener('popstate', () => { if (state.openId) close(); });
 addEventListener('pagehide', () => { remember(); flush(); });
 document.addEventListener('selectionchange', syncToolbarState);

@@ -2,7 +2,8 @@ import { el } from '../../core/dom.js';
 import { vmButton } from '../../core/ui/components.js';
 import { setIcon } from '../../core/ui/icons.js';
 import { t } from '../../i18n/index.js';
-import { FORMATS, FORMAT_ROW_1, FORMAT_ROW_2, applyTextColor } from './formats.js';
+import { FORMATS, applyTextColor } from './formats.js';
+import { openColorPicker } from '../../core/ui/colorPicker.js';
 import { sanitize, TEXT_COLORS } from './sanitize.js';
 
 export function richBox(block, onChange) {
@@ -39,22 +40,45 @@ function makeToolButton(f) {
 
 export function toolbar({ showAddSection = true } = {}) {
   const paletteRow = el('div', { className: 'focus-color-palette', hidden: true });
+  const applyColor = (color, savedRange) => {
+    const box = document.activeElement?.closest('.rich') || document.querySelector('#focusEditor .rich');
+    if (!box) return;
+    box.focus();
+    if (savedRange) {
+      const sel = getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(savedRange);
+    }
+    applyTextColor(color);
+    box.oninput();
+    paletteRow.hidden = true;
+    syncToolbarState();
+  };
+
   const swatches = ['', ...TEXT_COLORS].map(color => vmButton(color ? '' : 'A', '', '', {
     variant: 'plain',
     className: `tc-swatch${color ? ` tc-${color}` : ' tc-default'}`,
     ariaLabel: color || t('colorDefault'),
-    onclick: () => {
-      const box = document.activeElement?.closest('.rich') || document.querySelector('#focusEditor .rich');
-      if (!box) return;
-      applyTextColor(color);
-      box.oninput();
-      paletteRow.hidden = true;
-      syncToolbarState();
-    }
+    onclick: () => applyColor(color)
   }));
-  paletteRow.append(...swatches);
 
-  const row1Buttons = FORMAT_ROW_1.map(makeToolButton);
+  const customColorBtn = el('button', {
+    type: 'button',
+    className: 'tc-swatch vm-pop-picker-btn',
+    'aria-label': t('textColor'),
+    title: t('textColor')
+  });
+  customColorBtn.onclick = () => {
+    const sel = getSelection();
+    const savedRange = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+    paletteRow.hidden = true;
+    openColorPicker('#4D9EFF', {
+      onApply: hex => applyColor(hex, savedRange),
+      onReset: () => applyColor('', savedRange)
+    });
+  };
+  paletteRow.append(...swatches, customColorBtn);
+
   const colorBtn = vmButton('', '', '', {
     variant: 'plain',
     className: 'focus-tool-btn',
@@ -62,19 +86,18 @@ export function toolbar({ showAddSection = true } = {}) {
     onclick: () => { paletteRow.hidden = !paletteRow.hidden; }
   });
   setIcon(colorBtn, 'palette', 18);
-  row1Buttons.push(colorBtn);
 
-  const row2Left = el('div', { className: 'focus-tool-group' }, ...FORMAT_ROW_2.map(makeToolButton));
-  const row2Right = showAddSection
-    ? vmButton(t('addSection'), 'section', '', { variant: 'plain', className: 'focus-tool-btn focus-tool-pill', ariaLabel: t('addSection') })
-    : null;
+  const allButtons = [
+    ...FORMATS.map(makeToolButton),
+    colorBtn,
+    showAddSection
+      ? vmButton(t('addSection'), 'section', '', { variant: 'plain', className: 'focus-tool-btn focus-tool-pill', ariaLabel: t('addSection') })
+      : null
+  ].filter(Boolean);
 
   const bar = el('div', { className: 'focus-toolbar-wrap' },
     paletteRow,
-    el('div', { className: 'focus-toolbar-2row', role: 'toolbar' },
-      el('div', { className: 'focus-toolbar-row' }, ...row1Buttons),
-      el('div', { className: 'focus-toolbar-row focus-toolbar-row--split' }, row2Left, row2Right)
-    )
+    el('div', { className: 'focus-toolbar-1row', role: 'toolbar' }, ...allButtons)
   );
   // selection और keyboard focus बनाए रखने के लिए pointerdown रोकें
   bar.onpointerdown = e => e.preventDefault();

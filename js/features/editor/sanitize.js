@@ -19,12 +19,16 @@ function copy(from, to) {
     let tag = TAGS[node.tagName] || (node.style.fontWeight === 'bold' && 'b') || (node.style.fontStyle === 'italic' && 'i');
     if (tag === 'span') {
       const c = node.getAttribute('data-color');
-      if (!c || !TEXT_COLORS.includes(c)) { copy(node, to); continue; }
+      if (!c || (!TEXT_COLORS.includes(c) && !/^#[0-9a-fA-F]{6}$/.test(c))) { copy(node, to); continue; }
     }
     if (!tag) { copy(node, to); continue; }
     const clean = document.createElement(tag);
     for (const c of CLASSES) if (node.classList.contains(c)) clean.classList.add(c);
-    if (tag === 'span') clean.setAttribute('data-color', node.getAttribute('data-color'));
+    if (tag === 'span') {
+      const c = node.getAttribute('data-color');
+      clean.setAttribute('data-color', c);
+      if (/^#[0-9a-fA-F]{6}$/.test(c)) clean.style.color = c;
+    }
     copy(node, clean);
     to.append(clean);
   }
