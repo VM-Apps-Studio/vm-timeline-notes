@@ -242,56 +242,100 @@ function drawerPill(iconName, label, action, { variant = 'neutral' } = {}) {
   }, ico, el('span', { textContent: label }));
 }
 
+function closeNotebooks() {
+  const host = document.getElementById('notebooksView');
+  if (!host) return;
+  host.hidden = true;
+  host.replaceChildren();
+  document.body.classList.remove('nb-open');
+}
+
+function nbMenu(id) {
+  const target = page(id);
+  if (!target) return;
+  const anchor = document.querySelector(`[data-nb-row="${id}"] .nb-row-more`)
+    || document.querySelector(`[data-action="nbMenu"][data-id="${id}"]`);
+  const divider = () => el('div', { className: 'vm-pop-div', role: 'separator' });
+
+  openPopover(anchor,
+    popItem('edit', t('rename'), 'nbRename', target.id),
+    popItem('lock', t(target.locked ? 'unlock' : 'lock'), 'nbLock', target.id),
+    target.id === CONFIG.defaultPage ? null : divider(),
+    target.id === CONFIG.defaultPage ? null : popItem('trash', t('delPage'), 'nbDelete', target.id, { danger: true })
+  );
+}
+
 function notebooksSheet() {
   closeDrawer();
+  shut();
+  const host = document.getElementById('notebooksView');
+  if (!host) return;
   const current = page(currentId());
   const allPages = pages();
-  const listWrap = el('div', { className: 'vm-nb-list' });
 
+  const backBtn = vmButton('', 'closeNotebooks', '', { variant: 'icon', ariaLabel: t('back') });
+  setIcon(backBtn, 'back', 22);
+  const addBtn = vmButton('', 'newPage', '', { variant: 'icon', ariaLabel: t('newPage') });
+  setIcon(addBtn, 'plus', 22);
+
+  const topBar = el('header', { className: 'nb-bar' },
+    backBtn,
+    el('h2', { className: 'nb-bar-title', textContent: `${t('notebooks')} (${allPages.length})` }),
+    addBtn
+  );
+
+  const listWrap = el('div', { className: 'nb-list' });
   const renderList = (filterText = '') => {
     const q = filterText.trim().toLowerCase();
     const matched = q ? allPages.filter(p => p.name.toLowerCase().includes(q)) : allPages;
     if (!matched.length) {
-      listWrap.replaceChildren(el('p', { className: 'vm-muted', textContent: t('noNotebooks') }));
+      listWrap.replaceChildren(el('p', { className: 'vm-muted nb-empty', textContent: t('noNotebooks') }));
       return;
     }
     listWrap.replaceChildren(...matched.map(p => {
       const list = alive().filter(e => e.pageId === p.id).map(e => e.createdAt);
       const span = list.length ? `${formatParts(Math.min(...list)).date} – ${formatParts(Math.max(...list)).date}` : t('empty');
-      return el('button', {
+      const nbIcon = el('span', { className: 'nb-row-ico' });
+      setIcon(nbIcon, p.locked ? 'lock' : 'notebook', 19);
+
+      const mainBtn = el('button', {
         type: 'button',
-        className: `vm-nb-item${p.id === current.id ? ' is-active' : ''}`,
+        className: 'nb-row-main',
         'data-action': 'openPage',
         'data-id': p.id
       },
-        el('span', { className: 'vm-nb-name', textContent: `${p.name}${p.locked ? ' 🔒' : ''}` }),
-        el('span', { className: 'vm-nb-meta', textContent: `${list.length} · ${span}` })
+        nbIcon,
+        el('span', { className: 'nb-row-copy' },
+          el('strong', { className: 'nb-row-name', textContent: p.name }),
+          el('small', { className: 'nb-row-meta', textContent: `${list.length} · ${span}` })
+        )
       );
+
+      const moreBtn = vmButton('', 'nbMenu', p.id, {
+        variant: 'icon',
+        className: 'nb-row-more',
+        ariaLabel: t('more')
+      });
+      setIcon(moreBtn, 'moreH', 18);
+
+      return el('div', {
+        className: `nb-row${p.id === current.id ? ' is-active' : ''}`,
+        'data-nb-row': p.id
+      }, mainBtn, moreBtn);
     }));
   };
 
-  let searchInput = null;
+  let searchWrap = null;
   if (allPages.length >= 4) {
-    searchInput = vmInput({ type: 'search', placeholder: t('searchNotebooks'), 'aria-label': t('searchNotebooks') });
+    const searchInput = vmInput({ type: 'search', placeholder: t('searchNotebooks'), 'aria-label': t('searchNotebooks') });
     searchInput.oninput = () => renderList(searchInput.value);
+    searchWrap = el('div', { className: 'nb-search' }, searchInput);
   }
   renderList();
 
-  openSheet(t('notebooks'),
-    vmSectionCard(
-      vmButton(`+ ${t('newPage')}`, 'newPage', '', { variant: 'primary', block: true }),
-      searchInput,
-      listWrap
-    ),
-    vmSectionCard(
-      el('p', { className: 'vm-muted vm-nb-cur', textContent: `${t('activePage')}: ${current.name}` }),
-      el('div', { className: `vm-drawer-grid ${current.id === CONFIG.defaultPage ? 'is-2' : 'is-3'}` },
-        drawerPill('edit', t('rename'), 'rename'),
-        drawerPill('lock', t(current.locked ? 'unlock' : 'lock'), 'lock'),
-        current.id === CONFIG.defaultPage ? null : drawerPill('trash', t('delPage'), 'delPage', { variant: 'danger' })
-      )
-    )
-  );
+  host.replaceChildren(topBar, el('div', { className: 'nb-body' }, searchWrap, listWrap));
+  host.hidden = false;
+  document.body.classList.add('nb-open');
 }
 
 function menu() {
@@ -311,7 +355,6 @@ function menu() {
   const activeCount = alive().filter(e => e.pageId === current.id).length;
   const trashCount = state.entries.filter(e => e.deletedAt).length;
 
-  // Hidden native date input triggered cleanly by the compact "Go to date" row
   const dateInput = el('input', { type: 'date', className: 'vm-drawer-date-hidden', 'aria-label': t('goDate') });
   dateInput.onchange = () => {
     const hit = dateInput.value && nearest(onPage(), Date.parse(`${dateInput.value}T12:00:00${CONFIG.timeZoneOffset}`));
@@ -325,11 +368,15 @@ function menu() {
     dateInput
   );
 
+  // Priority hierarchy: Level 1 = Notebooks (manager), Level 2 (indented) = Active notebook + note count
+  const activeChild = drawerItem('fileText', `${current.name}${current.locked ? ' 🔒' : ''}`, 'closeDrawer', '',
+    el('span', { className: 'vm-drawer-count is-primary', textContent: String(activeCount) }));
+  activeChild.classList.add('vm-drawer-child');
+
   const primarySection = el('section', { className: 'vm-drawer-sec' },
-    drawerItem('fileText', `${current.name}${current.locked ? ' 🔒' : ''}`, 'closeDrawer', '',
-      el('span', { className: 'vm-drawer-count is-primary', textContent: String(activeCount) })),
     drawerItem('notebook', t('notebooks'), 'notebooks', '',
       el('span', { className: 'vm-drawer-count', textContent: String(nbCount) })),
+    activeChild,
     drawerItem('trash', t('trash'), 'trash', '',
       trashCount ? el('span', { className: 'vm-drawer-count', textContent: String(trashCount) }) : null)
   );
@@ -450,8 +497,35 @@ export const actions = {
     state.menuId = null;
   },
   month(key) { state.closed.has(key) ? state.closed.delete(key) : state.closed.add(key); return close(); },
-  menu, closeDrawer, notebooks: notebooksSheet, accessLog: accessLogSheet, trash, shut,
+  menu, closeDrawer, notebooks: notebooksSheet, closeNotebooks, nbMenu, accessLog: accessLogSheet, trash, shut,
   openPage: switchPage,
+  async nbRename(id) {
+    const target = page(id);
+    if (!target) return;
+    const name = await ask(t('pageAsk'), target.name);
+    if (name) { await savePage({ ...target, name }); refresh(); notebooksSheet(); }
+  },
+  async nbLock(id) {
+    const target = page(id);
+    if (!target) return;
+    await savePage({ ...target, locked: !target.locked });
+    refresh();
+    notebooksSheet();
+  },
+  async nbDelete(id) {
+    if (id === CONFIG.defaultPage) return;
+    const target = page(id);
+    if (!target) return;
+    if (!await vmConfirm(t('confirmPage'), { danger: true, confirmLabel: t('delPage') })) return;
+    for (const e of alive().filter(x => x.pageId === id)) {
+      e.deletedAt = Date.now();
+      await repository.save(e);
+    }
+    await removePage(id);
+    if (currentId() === id) setCurrent(CONFIG.defaultPage);
+    refresh();
+    notebooksSheet();
+  },
   async newPage() {
     const name = await ask(t('pageAsk'), yearOf(Date.now()));
     if (!name) return;

@@ -31,6 +31,8 @@ export function bindBackButton() {
     if (isPopoverOpen()) { closePopover(); return; }
     if (closeTopModal()) return;
     if (isDrawerOpen()) { closeDrawer(); return; }
+    const nb = document.getElementById('notebooksView');
+    if (nb && !nb.hidden) { nb.hidden = true; document.body.classList.remove('nb-open'); return; }
     else if (canGoBack) history.back();
     else plugin('App').exitApp();
   });
