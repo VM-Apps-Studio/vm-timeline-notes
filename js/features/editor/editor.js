@@ -1,4 +1,5 @@
 import { el } from '../../core/dom.js';
+import { vmButton } from '../../core/ui/components.js';
 import { t } from '../../i18n/index.js';
 import { FORMATS } from './formats.js';
 import { sanitize } from './sanitize.js';
@@ -24,7 +25,7 @@ export function richBox(block, onChange) {
 }
 export function toolbar() {
   const bar = el('div', { className: 'tools' }, ...FORMATS.map(f =>
-    el('button', { type: 'button', textContent: f.label, 'aria-label': t(f.id), 'data-action': 'format', 'data-id': f.id })));
+    vmButton(f.label, 'format', f.id, { variant: 'plain', ariaLabel: t(f.id) })));
   bar.onpointerdown = e => e.preventDefault(); // selection बनी रहे
   return bar;
 }

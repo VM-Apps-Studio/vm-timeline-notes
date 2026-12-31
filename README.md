@@ -12,3 +12,7 @@ Test: `npm test`
 
 Debug: browser console में errors देखें। नई file जोड़ें तो `sw.js` की FILES सूची में भी जोड़ें।
 Data इसी phone के browser में रहता है; browser data मिटाने पर notes मिट जाएँगे (☰ → Settings → Backup)।
+
+## APK
+`main` पर push होते ही GitHub Actions APK बनाता है। Actions → Build APK → artifact `vm-timeline-notes-apk`।
+स्थायी signing के लिए secret `DEBUG_KEYSTORE` (base64) एक बार सेट करें।

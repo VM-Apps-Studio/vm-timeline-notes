@@ -7,11 +7,21 @@ import { jump } from './features/search/highlight.js';
 import { bindScroller } from './features/organize/scroller.js';
 import { settingsActions, showOnThisDay, remind } from './features/settings/settings.js';
 import { showLock } from './features/settings/lock.js';
+import { isNative, bindBackButton } from './core/native.js';
 import { showToast } from './features/timeline/view.js';
 
 const root = document.documentElement;
 const saved = prefs.get('theme', '');
 if (saved) root.dataset.theme = saved;
+const savedAccent = prefs.get('accent', 'blue');
+if (savedAccent) root.dataset.accent = savedAccent;
+
+function syncThemeColor() {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta) return;
+  const bar = getComputedStyle(root).getPropertyValue('--vm-bar-bg').trim();
+  if (bar) meta.content = bar;
+}
 
 function labels() {
   labelPanel();
@@ -33,9 +43,10 @@ register({
     const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
     root.dataset.theme = dark ? 'light' : 'dark';
     prefs.set('theme', root.dataset.theme);
+    syncThemeColor();
   }
 });
-listen(err => { console.error(err); showToast(t('failed')); });
+listen(err => { if (err.name === 'AbortError') return; console.error(err); showToast(t('failed')); });
 addEventListener('popstate', () => { if (state.openId) close(); });
 addEventListener('pagehide', () => { remember(); flush(); });
 bindScroller();
@@ -43,8 +54,10 @@ let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) { remember(); flush(); hiddenAt = Date.now(); }
   else if (hiddenAt && Date.now() - hiddenAt > 60000) showLock(); });
 
+syncThemeColor();
 labels();
 showLock();
 load().then(() => { showOnThisDay(); if (document.getElementById('toast').hidden) remind(); }).catch(err => { console.error(err); showToast(t('loadFail')); });
 navigator.storage?.persist?.();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.warn);
+bindBackButton();
+if (!isNative() && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.warn);

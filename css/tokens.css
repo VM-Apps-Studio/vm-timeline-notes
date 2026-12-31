@@ -1,12 +1,195 @@
-/* सारे रंग, आकार और font यहीं से बदलें */
-:root{
-  --bg:#f2f4fa; --surface:#fff; --ink:#1c2340; --muted:#626b89;
-  --brand:#27346b; --on-brand:#fff; --accent:#e59a12; --danger:#b3261e; --line:#c9cfe2;
-  --font:system-ui,"Noto Sans Devanagari",sans-serif;
-  --s1:8px; --s2:16px; --s3:24px; --radius:14px; --tap:44px;
-  color-scheme:light;
+/* VM Single Design System v1.0 + Locked Zero-Range Tonal Spec v1.0
+ * Layer 1 — Single Source of Truth for ALL colors, sizes, radii, spacing, borders, shadows & motion.
+ */
+:root {
+  /* 5-Layer Neutral Surface Tokens (Light) */
+  --vm-bg: #F5F6F8;
+  --vm-sheet: #E7E9EE;
+  --vm-card: #EEF0F4;
+  --vm-input: #FFFFFF;
+  --vm-utility: #E7E9EE;
+
+  /* Neutral Text, Borders & Error (Light) */
+  --vm-ink: #14161A;
+  --vm-muted: #5D636E;
+  --vm-outline: #9AA0AA;
+  --vm-line: #D5D9E0;
+  --vm-divider: color-mix(in srgb, var(--vm-line) 30%, transparent);
+  --vm-error: #C5221F;
+  --vm-on-error: #FFFFFF;
+
+  /* Default Harmonized Accent: blue (Light) */
+  --vm-primary: #1D6FE2;
+  --vm-on-primary: #FFFFFF;
+  --vm-primary-container: #E1EEFF;
+  --vm-on-primary-container: #0E4FA8;
+  --vm-pill-selected-alpha: 16%;
+  --vm-selected-pill-bg: color-mix(in srgb, var(--vm-primary) var(--vm-pill-selected-alpha), transparent);
+  --vm-focus-ring: color-mix(in srgb, var(--vm-primary) 70%, transparent);
+
+  /* Header Bar & Brand */
+  --vm-bar-bg: var(--vm-primary);
+  --vm-on-bar: var(--vm-on-primary);
+
+  /* Semantic Note Colors, Highlights & Backdrop */
+  --vm-c1: #D64545;
+  --vm-c2: #2E9E62;
+  --vm-c3: #3B76D9;
+  --vm-mark-bg: #FFE08A;
+  --vm-mark-now: #FF9D3B;
+  --vm-mark-ink: #14161A;
+  --vm-backdrop: #00000080;
+  --vm-print-bg: #FFFFFF;
+  --vm-print-ink: #000000;
+
+  /* Typography */
+  --vm-font: system-ui, "Noto Sans Devanagari", sans-serif;
+  --vm-text-body: 16px;
+  --vm-text-title: 18px;
+  --vm-text-sheet-title: 16px;
+  --vm-text-label: 13px;
+  --vm-text-caption: 12px;
+
+  /* 4pt Spacing Grid */
+  --vm-space-1: 4px;
+  --vm-space-2: 8px;
+  --vm-space-3: 12px;
+  --vm-space-4: 16px;
+  --vm-space-5: 20px;
+  --vm-space-6: 24px;
+
+  /* Locked Radius Scale */
+  --vm-radius-sm: 8px;
+  --vm-radius-md: 12px;
+  --vm-radius-lg: 16px;
+  --vm-radius-xl: 24px;
+  --vm-radius-pill: 99px;
+
+  /* Locked Control Heights */
+  --vm-h-micro: 30px;
+  --vm-h-chip: 32px;
+  --vm-h-pill: 34px;
+  --vm-h-icon-btn: 36px;
+  --vm-h-btn: 38px;
+  --vm-h-input: 44px;
+  --vm-h-notched: 50px;
+  --vm-fab-size: 56px;
+
+  /* Strokes & Shadows */
+  --vm-border-w: 1px;
+  --vm-border-focus: 1.5px;
+  --vm-shadow-card: 0 0.5px 2px color-mix(in srgb, var(--vm-ink) 8%, transparent);
+  --vm-shadow-btn: 0 1.5px 4px color-mix(in srgb, var(--vm-ink) 16%, transparent);
+  --vm-shadow-focus: 0 1.5px 4px color-mix(in srgb, var(--vm-primary) 22%, transparent);
+
+  /* Motion */
+  --vm-ease: cubic-bezier(0.2, 0, 0, 1);
+  --vm-dur-fast: 150ms;
+  --vm-dur-normal: 220ms;
+  --vm-dur-sheet: 280ms;
+
+  /* Backward-compatible legacy aliases */
+  --bg: var(--vm-bg);
+  --surface: var(--vm-card);
+  --ink: var(--vm-ink);
+  --muted: var(--vm-muted);
+  --brand: var(--vm-bar-bg);
+  --on-brand: var(--vm-on-bar);
+  --accent: var(--vm-primary);
+  --danger: var(--vm-error);
+  --line: var(--vm-line);
+  --font: var(--vm-font);
+  --s1: var(--vm-space-2);
+  --s2: var(--vm-space-4);
+  --s3: var(--vm-space-6);
+  --radius: var(--vm-radius-lg);
+  --tap: var(--vm-h-input);
+
+  color-scheme: light;
 }
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){--bg:#11162a;--surface:#1b2240;--ink:#eceefa;--muted:#a3abc9;--brand:#1b2450;--line:#343e68;--danger:#ff8a80;color-scheme:dark}
+
+/* Six Harmonized Accent Palettes — Light */
+:root[data-accent="teal"] { --vm-primary: #007B7B; --vm-primary-container: #D8F3F2; --vm-on-primary-container: #005252; }
+:root[data-accent="green"] { --vm-primary: #1A7A43; --vm-primary-container: #DDF5E6; --vm-on-primary-container: #0E532B; }
+:root[data-accent="purple"] { --vm-primary: #6B4EFF; --vm-primary-container: #ECE7FF; --vm-on-primary-container: #452DB8; }
+:root[data-accent="saffron"] { --vm-primary: #C8640B; --vm-primary-container: #FFEBD6; --vm-on-primary-container: #873E00; }
+:root[data-accent="rose"] { --vm-primary: #C92C63; --vm-primary-container: #FFE3ED; --vm-on-primary-container: #8A133F; }
+
+/* Dark Mode (Auto system preference when light not forced) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --vm-bg: #0D0E10;
+    --vm-sheet: #22242A;
+    --vm-card: #1C1D22;
+    --vm-input: #2A2D34;
+    --vm-utility: #22242A;
+    --vm-ink: #ECEDF0;
+    --vm-muted: #9FA4AE;
+    --vm-outline: #525660;
+    --vm-line: #2E3138;
+    --vm-error: #FF8A80;
+    --vm-on-error: #4D0A0A;
+    --vm-primary: #4D9EFF;
+    --vm-on-primary: #061B33;
+    --vm-primary-container: #172C47;
+    --vm-on-primary-container: #6EB0FF;
+    --vm-bar-bg: #1C1D22;
+    --vm-on-bar: #ECEDF0;
+    --vm-pill-selected-alpha: 20%;
+    --vm-shadow-card: 0 0.5px 2px color-mix(in srgb, #000000 35%, transparent);
+    --vm-shadow-btn: 0 1.5px 4px color-mix(in srgb, #000000 45%, transparent);
+    color-scheme: dark;
+  }
+  :root:not([data-theme="light"])[data-accent="teal"] { --vm-primary: #3CC4C2; --vm-on-primary: #042626; --vm-primary-container: #133333; --vm-on-primary-container: #62D6D4; }
+  :root:not([data-theme="light"])[data-accent="green"] { --vm-primary: #4AC97E; --vm-on-primary: #072916; --vm-primary-container: #163322; --vm-on-primary-container: #66DC96; }
+  :root:not([data-theme="light"])[data-accent="purple"] { --vm-primary: #9C86FF; --vm-on-primary: #1F1254; --vm-primary-container: #282047; --vm-on-primary-container: #B5A3FF; }
+  :root:not([data-theme="light"])[data-accent="saffron"] { --vm-primary: #FF9F43; --vm-on-primary: #381900; --vm-primary-container: #3B2714; --vm-on-primary-container: #FFB56B; }
+  :root:not([data-theme="light"])[data-accent="rose"] { --vm-primary: #FF6B9E; --vm-on-primary: #3D061B; --vm-primary-container: #3D1A28; --vm-on-primary-container: #FF8DB4; }
 }
-:root[data-theme="dark"]{--bg:#11162a;--surface:#1b2240;--ink:#eceefa;--muted:#a3abc9;--brand:#1b2450;--line:#343e68;--danger:#ff8a80;color-scheme:dark}
+
+/* Dark Mode (Explicit toggle) */
+:root[data-theme="dark"],
+:root[data-theme="amoled"] {
+  --vm-bg: #0D0E10;
+  --vm-sheet: #22242A;
+  --vm-card: #1C1D22;
+  --vm-input: #2A2D34;
+  --vm-utility: #22242A;
+  --vm-ink: #ECEDF0;
+  --vm-muted: #9FA4AE;
+  --vm-outline: #525660;
+  --vm-line: #2E3138;
+  --vm-error: #FF8A80;
+  --vm-on-error: #4D0A0A;
+  --vm-primary: #4D9EFF;
+  --vm-on-primary: #061B33;
+  --vm-primary-container: #172C47;
+  --vm-on-primary-container: #6EB0FF;
+  --vm-bar-bg: #1C1D22;
+  --vm-on-bar: #ECEDF0;
+  --vm-pill-selected-alpha: 20%;
+  --vm-shadow-card: 0 0.5px 2px color-mix(in srgb, #000000 35%, transparent);
+  --vm-shadow-btn: 0 1.5px 4px color-mix(in srgb, #000000 45%, transparent);
+  color-scheme: dark;
+}
+
+/* AMOLED Pure Black Surface Overrides */
+:root[data-theme="amoled"] {
+  --vm-bg: #000000;
+  --vm-sheet: #1B1C1F;
+  --vm-card: #141416;
+  --vm-input: #242529;
+  --vm-utility: #1B1C1F;
+  --vm-bar-bg: #000000;
+}
+
+:root[data-theme="dark"][data-accent="teal"],
+:root[data-theme="amoled"][data-accent="teal"] { --vm-primary: #3CC4C2; --vm-on-primary: #042626; --vm-primary-container: #133333; --vm-on-primary-container: #62D6D4; }
+:root[data-theme="dark"][data-accent="green"],
+:root[data-theme="amoled"][data-accent="green"] { --vm-primary: #4AC97E; --vm-on-primary: #072916; --vm-primary-container: #163322; --vm-on-primary-container: #66DC96; }
+:root[data-theme="dark"][data-accent="purple"],
+:root[data-theme="amoled"][data-accent="purple"] { --vm-primary: #9C86FF; --vm-on-primary: #1F1254; --vm-primary-container: #282047; --vm-on-primary-container: #B5A3FF; }
+:root[data-theme="dark"][data-accent="saffron"],
+:root[data-theme="amoled"][data-accent="saffron"] { --vm-primary: #FF9F43; --vm-on-primary: #381900; --vm-primary-container: #3B2714; --vm-on-primary-container: #FFB56B; }
+:root[data-theme="dark"][data-accent="rose"],
+:root[data-theme="amoled"][data-accent="rose"] { --vm-primary: #FF6B9E; --vm-on-primary: #3D061B; --vm-primary-container: #3D1A28; --vm-on-primary-container: #FF8DB4; }

@@ -4,18 +4,21 @@ import { createEntry, createBlock, isEmpty, addEvent, pruneBlocks, headingOf, fo
 import { searchEntries } from '../../domain/search.js';
 import { isExpired, parseTags, nearest } from '../../domain/organize.js';
 import { el } from '../../core/dom.js';
+import { vmButton, vmChip, vmInput, vmField, vmSectionCard, vmActionRow } from '../../core/ui/components.js';
+import { vmConfirm, vmPrompt } from '../../core/ui/dialogs.js';
+import { openSheet, shut, isSheetOpen } from '../../core/ui/sheet.js';
+import { aliveEntries, pageEntries, findEntry, yearOf } from '../../core/ui/selectors.js';
 import { t, prefs } from '../../i18n/index.js';
 import { query, isSearching } from '../search/panel.js';
 import { pages, page, currentId, setCurrent, loadPages, savePage, removePage } from '../organize/store.js';
-import { openSheet, shut, button } from '../organize/sheet.js';
 import { render, setStatus, showToast } from './view.js';
 
 export const state = { entries: [], openId: null, closed: new Set() };
 let timer, queue = Promise.resolve();
-const find = id => state.entries.find(e => e.id === id);
-const alive = () => state.entries.filter(e => !e.deletedAt);
+const find = id => findEntry(state.entries, id);
+const alive = () => aliveEntries(state.entries);
 const locked = id => Boolean(page(id)?.locked);
-const onPage = () => alive().filter(e => e.pageId === currentId());
+const onPage = () => pageEntries(state.entries, currentId());
 const order = () => prefs.get('order', 'new');
 
 export function refresh() {
@@ -34,9 +37,8 @@ export async function load() {
   state.entries = state.entries.filter(e => !isExpired(e));
   refresh();
   scrollTo(0, Number(prefs.get(`y:${currentId()}`, '0')));
-  const year = ts => formatParts(ts).date.slice(-4);
   const latest = Math.max(0, ...onPage().map(e => e.createdAt));
-  if (latest && year(latest) < year(Date.now())) showToast(t('newYear'), { label: t('newPage'), action: 'newPage' });
+  if (latest && yearOf(latest) < yearOf(Date.now())) showToast(t('newYear'), { label: t('newPage'), action: 'newPage' });
 }
 export const remember = () => prefs.set(`y:${currentId()}`, String(scrollY));
 
@@ -94,10 +96,20 @@ async function switchPage(id) {
   remember(); await settle(); setCurrent(id); shut(); refresh();
   scrollTo(0, Number(prefs.get(`y:${id}`, '0')));
 }
-const trash = () => openSheet(t('trash'), ...state.entries.filter(e => e.deletedAt).map(e =>
-  el('p', {}, headingOf(e) || t('untitled'), button(t('undo'), 'undo', e.id), button(t('forever'), 'purge', e.id))));
+const trash = () => {
+  const items = state.entries.filter(e => e.deletedAt).map(e =>
+    vmSectionCard(
+      el('p', { className: 'vm-trash-row', textContent: headingOf(e) || t('untitled') }),
+      vmActionRow(
+        vmButton(t('undo'), 'undo', e.id, { variant: 'secondary' }),
+        vmButton(t('forever'), 'purge', e.id, { variant: 'danger' })
+      )
+    )
+  );
+  openSheet(t('trash'), ...(items.length ? items : [el('p', { className: 'vm-muted', textContent: t('empty') })]));
+};
 function menu() {
-  const date = el('input', { type: 'date', 'aria-label': t('goDate') });
+  const date = vmInput({ type: 'date', 'aria-label': t('goDate') });
   date.onchange = () => {
     const hit = date.value && nearest(onPage(), Date.parse(`${date.value}T12:00:00+05:30`));
     if (!hit) return;
@@ -105,19 +117,39 @@ function menu() {
     document.querySelector(`[data-entry="${hit.id}"]`)?.scrollIntoView({ block: 'center' });
   };
   const current = page(currentId());
+  const pageButtons = pages().map(p => {
+    const list = alive().filter(e => e.pageId === p.id).map(e => e.createdAt);
+    const span = list.length ? ` · ${formatParts(Math.min(...list)).date} – ${formatParts(Math.max(...list)).date}` : '';
+    return vmChip(`${p.name}${p.locked ? ' 🔒' : ''} (${list.length})${span}`, 'openPage', p.id, {
+      selected: p.id === current.id,
+      block: true
+    });
+  });
   openSheet(t('pages'),
-    ...pages().map(p => {
-      const list = alive().filter(e => e.pageId === p.id).map(e => e.createdAt);
-      const span = list.length ? ` · ${formatParts(Math.min(...list)).date} – ${formatParts(Math.max(...list)).date}` : '';
-      return button(`${p.id === current.id ? '● ' : ''}${p.name}${p.locked ? ' 🔒' : ''} (${list.length})${span}`, 'openPage', p.id);
-    }),
-    el('div', {}, button(t('newPage'), 'newPage'), button(t('rename'), 'rename'), button(t(current.locked ? 'unlock' : 'lock'), 'lock'),
-      current.id === CONFIG.defaultPage ? '' : button(t('delPage'), 'delPage')),
-    el('label', {}, t('goDate'), date),
-    el('div', {}, button(t('top'), 'top'), button(t('bottom'), 'bottom'), button(t(order() === 'new' ? 'oldFirst' : 'newFirst'), 'order')),
-    button(t('trash'), 'trash'), button(t('settings'), 'settings'));
+    vmSectionCard(...pageButtons),
+    vmSectionCard(
+      vmActionRow(
+        vmButton(t('newPage'), 'newPage', '', { variant: 'primary' }),
+        vmButton(t('rename'), 'rename', '', { variant: 'secondary' }),
+        vmButton(t(current.locked ? 'unlock' : 'lock'), 'lock', '', { variant: 'secondary' }),
+        current.id === CONFIG.defaultPage ? null : vmButton(t('delPage'), 'delPage', '', { variant: 'danger' })
+      )
+    ),
+    vmSectionCard(vmField(t('goDate'), date)),
+    vmSectionCard(
+      vmActionRow(
+        vmChip(t('top'), 'top', '', { utility: true }),
+        vmChip(t('bottom'), 'bottom', '', { utility: true }),
+        vmChip(t(order() === 'new' ? 'oldFirst' : 'newFirst'), 'order', '', { utility: true })
+      ),
+      vmActionRow(
+        vmButton(t('trash'), 'trash', '', { variant: 'secondary' }),
+        vmButton(t('settings'), 'settings', '', { variant: 'secondary' })
+      )
+    )
+  );
 }
-const ask = (label, value = '') => (prompt(label, value) || '').trim();
+const ask = async (label, value = '') => ((await vmPrompt(label, value)) || '').trim();
 
 export const actions = {
   async add() {
@@ -161,36 +193,37 @@ export const actions = {
     entry.deletedAt = null;
     await save(entry);
     document.getElementById('toast').hidden = true;
-    if (document.getElementById('sheet').open) trash();
+    if (isSheetOpen()) trash();
     refresh();
   },
   async purge(id) {
-    if (!confirm(t('confirmForever'))) return;
+    if (!await vmConfirm(t('confirmForever'), { danger: true, confirmLabel: t('forever') })) return;
     await write(() => repository.remove(id));
     state.entries = state.entries.filter(e => e.id !== id);
     trash();
   },
   pin: () => change(e => ({ pinned: !e.pinned })),
   color: n => change(() => ({ color: Number(n) })),
-  tags() {
-    const text = prompt(t('tagsAsk'), (find(state.openId).tags || []).join(', '));
+  async tags() {
+    const text = await vmPrompt(t('tagsAsk'), (find(state.openId).tags || []).join(', '), { title: t('tags') });
     if (text !== null) return change(() => ({ tags: parseTags(text) }));
   },
-  moveMenu: () => openSheet(t('move'), ...pages().filter(p => !p.locked && p.id !== find(state.openId).pageId)
-    .map(p => button(p.name, 'move', p.id))),
+  moveMenu: () => openSheet(t('move'),
+    vmSectionCard(...pages().filter(p => !p.locked && p.id !== find(state.openId).pageId)
+      .map(p => vmChip(p.name, 'move', p.id, { block: true })))),
   async move(pageId) { await change(() => ({ pageId })); shut(); await close(); },
   month(key) { state.closed.has(key) ? state.closed.delete(key) : state.closed.add(key); return close(); },
   menu, trash, shut,
   openPage: switchPage,
   async newPage() {
-    const name = ask(t('pageAsk'), formatParts(Date.now()).date.slice(-4));
+    const name = await ask(t('pageAsk'), yearOf(Date.now()));
     if (!name) return;
     const p = { id: crypto.randomUUID(), name, locked: false, createdAt: Date.now() };
     await savePage(p);
     await switchPage(p.id);
   },
   async rename() {
-    const current = page(currentId()), name = ask(t('pageAsk'), current.name);
+    const current = page(currentId()), name = await ask(t('pageAsk'), current.name);
     if (name) { await savePage({ ...current, name }); refresh(); menu(); }
   },
   async lock() {
@@ -201,7 +234,7 @@ export const actions = {
   },
   async delPage() {
     const id = currentId();
-    if (locked(id) || !confirm(t('confirmPage'))) return;
+    if (locked(id) || !await vmConfirm(t('confirmPage'), { danger: true, confirmLabel: t('delPage') })) return;
     await settle();
     for (const e of onPage()) { e.deletedAt = Date.now(); await save(e); }
     await removePage(id);

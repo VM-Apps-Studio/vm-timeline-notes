@@ -1,9 +1,9 @@
 import { CONFIG } from '../../config.js';
 import { el } from '../../core/dom.js';
+import { vmButton, vmChip, vmInput } from '../../core/ui/components.js';
 import { headingOf, formatParts, createBlock, sameDay } from '../../domain/entry.js';
 import { t } from '../../i18n/index.js';
 import { highlight } from '../search/highlight.js';
-import { button } from '../organize/sheet.js';
 import { page } from '../organize/store.js';
 import { query, isSearching } from '../search/panel.js';
 import { richBox, toolbar } from '../editor/editor.js';
@@ -15,7 +15,10 @@ export function setStatus(text) {
 }
 export function showToast(message, act) {
   const toast = document.getElementById('toast');
-  toast.replaceChildren(message, act ? button(act.label, act.action, act.id) : '');
+  toast.replaceChildren(
+    el('span', { textContent: message }),
+    act ? vmButton(act.label, act.action, act.id, { variant: 'primary' }) : ''
+  );
   toast.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toast.hidden = true; }, CONFIG.undoMs);
@@ -29,7 +32,7 @@ function accessLog(entry) {
     el('ul', {}, ...rows, el('li', { textContent: `${t('created')}: ${stampText(entry.createdAt)}` })));
 }
 function editor(entry, title, onEdit, outIds) {
-  const heading = el('input', { value: entry.customTitle, placeholder: t('title'), 'aria-label': t('title') });
+  const heading = vmInput({ value: entry.customTitle, placeholder: t('title'), 'aria-label': t('title') });
   const update = change => { onEdit(entry, change); title.textContent = headingOf(entry) || t('untitled'); };
   heading.oninput = () => update(e => { e.customTitle = heading.value; });
 
@@ -54,13 +57,18 @@ function editor(entry, title, onEdit, outIds) {
   }).filter(Boolean);
 
   if (readOnly) return el('div', { className: 'editor' }, heading, ...sections.slice(0, draft ? -2 : undefined), accessLog(entry));
-  const extras = el('div', { className: 'extras' }, button(t(entry.pinned ? 'unpin' : 'pin'), 'pin'), button(t('tags'), 'tags'), button(t('move'), 'moveMenu'), button(t('share'), 'share'),
-    ...[0, 1, 2, 3].map(n => el('button', { className: `dot c${n}`, 'aria-label': `${t('color')} ${n}`, 'data-action': 'color', 'data-id': String(n) })));
+  const extras = el('div', { className: 'extras' },
+    vmChip(t(entry.pinned ? 'unpin' : 'pin'), 'pin', '', { selected: Boolean(entry.pinned) }),
+    vmChip(t('tags'), 'tags', '', { utility: true }),
+    vmChip(t('move'), 'moveMenu', '', { utility: true }),
+    vmChip(t('share'), 'share', '', { utility: true }),
+    ...[0, 1, 2, 3].map(n => vmButton('', 'color', String(n), { variant: 'plain', className: `dot c${n}`, ariaLabel: `${t('color')} ${n}` }))
+  );
   return el('div', { className: 'editor' }, heading, ...sections, toolbar(), extras, accessLog(entry),
     el('div', { className: 'foot' },
-      el('button', { textContent: t('addSection'), 'data-action': 'section' }),
+      vmButton(t('addSection'), 'section', '', { variant: 'ghost' }),
       el('span', { className: 'status', role: 'status' }),
-      el('button', { className: 'del', textContent: t('del'), 'data-action': 'delete', 'data-id': entry.id })));
+      vmButton(t('del'), 'delete', entry.id, { variant: 'danger' })));
 }
 function card({ entry, count, outIds }, open, onEdit) {
   const { date, time } = formatParts(entry.createdAt);
@@ -87,8 +95,9 @@ export function render(rows, state, onEdit, search) {
   const keys = [...groups.keys()].sort((a, b) => (b === t('pinned')) - (a === t('pinned')));
   for (const key of keys) {
     const hidden = !search && closed.has(key);
-    if (key) nodes.push(el('button', { className: 'month', textContent: `${hidden ? '▸' : '▾'} ${key} (${groups.get(key).length})`,
-      'aria-expanded': String(!hidden), 'data-action': 'month', 'data-id': key }));
+    if (key) nodes.push(vmButton(`${hidden ? '▸' : '▾'} ${key} (${groups.get(key).length})`, 'month', key, {
+      variant: 'plain', className: 'month', ariaExpanded: !hidden
+    }));
     if (!hidden) nodes.push(...groups.get(key).map(row => card(row, row.entry.id === openId, onEdit)));
   }
   if (!rows.length) nodes.push(el('p', { className: 'empty', textContent: t(search ? 'noMatch' : 'empty') }));
@@ -96,6 +105,6 @@ export function render(rows, state, onEdit, search) {
   const found = highlight(search && openId ? search.q : '');
   if (found) root.querySelector('.entry.open .editor').prepend(el('div', { className: 'jump' },
     el('span', { textContent: `${found} ${t('matches')}` }),
-    el('button', { textContent: '↑', 'aria-label': t('prev'), 'data-action': 'prev' }),
-    el('button', { textContent: '↓', 'aria-label': t('next'), 'data-action': 'next' })));
+    vmButton('↑', 'prev', '', { variant: 'icon', ariaLabel: t('prev') }),
+    vmButton('↓', 'next', '', { variant: 'icon', ariaLabel: t('next') })));
 }

@@ -3,18 +3,22 @@ import { makeBackup, parseBackup, merge, toText, toCsv, onThisDay } from '../../
 import { headingOf, formatParts } from '../../domain/entry.js';
 import { searchEntries } from '../../domain/search.js';
 import { el } from '../../core/dom.js';
+import { vmButton, vmChip, vmInput, vmSectionCard, vmActionRow } from '../../core/ui/components.js';
+import { vmAlert, vmConfirm, vmPrompt } from '../../core/ui/dialogs.js';
+import { openSheet, shut } from '../../core/ui/sheet.js';
+import { aliveEntries, pageEntries, findEntry, todayIso } from '../../core/ui/selectors.js';
 import { t, prefs, currentLang } from '../../i18n/index.js';
 import { query, isSearching } from '../search/panel.js';
 import { pages, page, currentId } from '../organize/store.js';
-import { openSheet, button, shut } from '../organize/sheet.js';
 import { state, flush, actions } from '../timeline/controller.js';
 import { showToast } from '../timeline/view.js';
+import { isNative, shareText } from '../../core/native.js';
 import { giveFile } from './files.js';
 import { hasPin, setPin, clearPin, checkPin } from './lock.js';
 
-const alive = () => state.entries.filter(e => !e.deletedAt);
-const onPage = () => alive().filter(e => e.pageId === currentId()).sort((a, b) => a.createdAt - b.createdAt);
-const today = () => formatParts(Date.now()).date.split('/').reverse().join('-');
+const alive = () => aliveEntries(state.entries);
+const onPage = () => pageEntries(state.entries, currentId(), { sortAsc: true });
+const today = todayIso;
 
 async function backup() {
   await flush();
@@ -25,11 +29,11 @@ async function backup() {
 }
 async function restore(file) {
   let data;
-  try { data = parseBackup(await file.text()); } catch { return alert(t('badFile')); }
-  if (!confirm(`${data.entries.length} ${t('entriesIn')}, ${data.pages.length} ${t('pagesIn')}. ${t('restoreAsk')}`)) return;
+  try { data = parseBackup(await file.text()); } catch { return vmAlert(t('badFile')); }
+  if (!await vmConfirm(`${data.entries.length} ${t('entriesIn')}, ${data.pages.length} ${t('pagesIn')}. ${t('restoreAsk')}`, { title: t('restore') })) return;
   await flush();
-  const replace = confirm(t('replaceAsk'));
-  if (replace && !confirm(t('replaceSure'))) return;
+  const replace = await vmConfirm(t('replaceAsk'), { title: t('restore'), confirmLabel: 'Replace', cancelLabel: 'Merge' });
+  if (replace && !await vmConfirm(t('replaceSure'), { danger: true, title: t('restore') })) return;
   await repository.restore(replace ? data.entries : merge(state.entries, data.entries),
     replace ? data.pages : merge(pages(), data.pages));
   if (replace) for (const key of ['lang', 'theme', 'order']) if (typeof data.settings?.[key] === 'string') prefs.set(key, data.settings[key]);
@@ -37,14 +41,29 @@ async function restore(file) {
 }
 export function settingsSheet() {
   const last = Number(prefs.get('lastBackup', '0'));
-  const file = el('input', { type: 'file', id: 'restoreFile', accept: '.json,application/json' });
-  file.onchange = () => file.files[0] && restore(file.files[0]).catch(() => alert(t('failed')));
+  const file = vmInput({ type: 'file', id: 'restoreFile', accept: '.json,application/json' });
+  file.onchange = () => file.files[0] && restore(file.files[0]).catch(() => vmAlert(t('failed')));
   openSheet(t('settings'),
-    el('p', { textContent: `${t('lastBackup')}: ${last ? formatParts(last).date : t('never')}` }),
-    button(t('backup'), 'backup'), el('label', {}, t('restore'), file),
-    el('div', {}, button(t('txt'), 'txt'), button(t('csv'), 'csv'), button(t('print'), 'print')),
-    el('div', {}, button(t(hasPin() ? 'removePin' : 'setPin'), 'pinLock'), button(t('erase'), 'erase')),
-    el('p', { textContent: t('help') }));
+    vmSectionCard(
+      el('p', { className: 'vm-muted', textContent: `${t('lastBackup')}: ${last ? formatParts(last).date : t('never')}` }),
+      vmActionRow(vmButton(t('backup'), 'backup', '', { variant: 'primary' })),
+      el('label', { className: 'vm-file-label' }, el('span', { textContent: t('restore') }), file)
+    ),
+    vmSectionCard(
+      vmActionRow(
+        vmChip(t('txt'), 'txt', '', { utility: true }),
+        vmChip(t('csv'), 'csv', '', { utility: true }),
+        isNative() ? null : vmChip(t('print'), 'print', '', { utility: true })
+      )
+    ),
+    vmSectionCard(
+      vmActionRow(
+        vmButton(t(hasPin() ? 'removePin' : 'setPin'), 'pinLock', '', { variant: 'secondary' }),
+        vmButton(t('erase'), 'erase', '', { variant: 'danger' })
+      )
+    ),
+    el('p', { className: 'vm-muted', textContent: t('help') })
+  );
 }
 function print() {
   document.getElementById('print').textContent = toText(onPage());
@@ -54,8 +73,11 @@ function print() {
 export function showOnThisDay() {
   const box = document.getElementById('onday');
   const list = prefs.get('dayOff', '') === today() ? [] : onThisDay(alive());
-  box.replaceChildren(...(list.length ? [el('b', { textContent: t('onDay') }),
-    ...list.slice(0, 5).map(e => button(`${formatParts(e.createdAt).date}: ${headingOf(e)}`, 'jumpTo', e.id)), button(t('close'), 'dayOff')] : []));
+  box.replaceChildren(...(list.length ? [
+    el('b', { textContent: t('onDay') }),
+    ...list.slice(0, 5).map(e => vmChip(`${formatParts(e.createdAt).date}: ${headingOf(e)}`, 'jumpTo', e.id, { block: true })),
+    vmButton(t('close'), 'dayOff', '', { variant: 'ghost' })
+  ] : []));
 }
 export function remind() {
   if (alive().length && Date.now() - Number(prefs.get('lastBackup', '0')) > 7 * 86400000)
@@ -67,33 +89,37 @@ export const settingsActions = {
   csv: () => giveFile(`vm-timeline-notes-${today()}.csv`, toCsv(isSearching()
     ? searchEntries(query.all ? alive() : onPage(), query) : onPage().map(entry => ({ entry })), id => page(id)?.name), 'text/csv'),
   async share() {
-    const text = toText([state.entries.find(e => e.id === state.openId)]);
-    if (navigator.share) await navigator.share({ text }).catch(() => {});
+    const text = toText([findEntry(state.entries, state.openId)]);
+    if (isNative()) await shareText(text);
+    else if (navigator.share) await navigator.share({ text }).catch(() => {});
     else { await navigator.clipboard.writeText(text); showToast(t('copied')); }
   },
   async pinLock() {
     if (hasPin()) {
-      const pin = prompt(t('enterPin'));
+      const pin = await vmPrompt(t('enterPin'), '', { type: 'password', inputMode: 'numeric', title: t('removePin') });
       if (pin === null) return;
-      if (!await checkPin(pin)) return alert(t('wrongPin'));
+      if (!await checkPin(pin)) return vmAlert(t('wrongPin'));
       clearPin();
     } else {
-      const pin = prompt(t('newPin'));
+      const pin = await vmPrompt(t('newPin'), '', { type: 'password', inputMode: 'numeric', title: t('setPin') });
       if (pin === null) return;
-      if (!/^\d{4,8}$/.test(pin) || prompt(t('again')) !== pin) return alert(t('pinRule'));
+      if (!/^\d{4,8}$/.test(pin)) return vmAlert(t('pinRule'));
+      const confirmPin = await vmPrompt(t('again'), '', { type: 'password', inputMode: 'numeric', title: t('setPin') });
+      if (confirmPin !== pin) return vmAlert(t('pinRule'));
       await setPin(pin);
-      alert(t('pinNote'));
+      await vmAlert(t('pinNote'));
     }
     settingsSheet();
   },
   async erase() {
-    if (!confirm(t('eraseAsk')) || !confirm(t('replaceSure'))) return;
+    if (!await vmConfirm(t('eraseAsk'), { danger: true, confirmLabel: t('erase') })) return;
+    if (!await vmConfirm(t('replaceSure'), { danger: true, confirmLabel: t('erase') })) return;
     await repository.restore([], []);
     try { localStorage.clear(); } catch {}
     location.reload();
   },
   async jumpTo(id) {
-    const entry = state.entries.find(e => e.id === id);
+    const entry = findEntry(state.entries, id);
     if (entry.pageId !== currentId()) await actions.openPage(entry.pageId);
     state.closed.clear();
     if (state.openId !== id) await actions.toggle(id);

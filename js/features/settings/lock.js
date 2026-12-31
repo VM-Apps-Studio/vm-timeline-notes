@@ -1,5 +1,7 @@
 // screen lock (encryption नहीं)
 import { el } from '../../core/dom.js';
+import { vmButton, vmInput } from '../../core/ui/components.js';
+import { shut } from '../../core/ui/sheet.js';
 import { t, prefs } from '../../i18n/index.js';
 
 async function hash(pin, salt) {
@@ -18,9 +20,9 @@ export async function checkPin(pin) {
 }
 export function showLock() {
   if (!hasPin() || document.getElementById('lock')) return;
-  document.getElementById('sheet').close();
-  const input = el('input', { type: 'password', inputMode: 'numeric', 'aria-label': 'PIN', placeholder: 'PIN' });
-  const note = el('p', { role: 'status' });
+  shut();
+  const input = vmInput({ type: 'password', inputMode: 'numeric', 'aria-label': 'PIN', placeholder: 'PIN' });
+  const note = el('p', { role: 'status', className: 'vm-muted' });
   const open = async () => {
     if (!await checkPin(input.value)) { note.textContent = t('wrongPin'); input.value = ''; return; }
     document.getElementById('lock').remove();
@@ -28,8 +30,13 @@ export function showLock() {
   };
   input.onkeydown = e => { if (e.key === 'Enter') open(); };
   document.body.classList.add('locked');
-  document.body.append(el('div', { id: 'lock' }, el('h1', { textContent: 'VM Timeline Notes' }), el('h2', { textContent: t('enterPin') }), input,
-    el('button', { id: 'unlockBtn', textContent: t('openApp'), onclick: open }), note,
-    el('button', { textContent: t('forgot'), 'data-action': 'erase' })));
+  document.body.append(el('div', { id: 'lock' },
+    el('h1', { textContent: 'VM Timeline Notes' }),
+    el('h2', { textContent: t('enterPin') }),
+    input,
+    vmButton(t('openApp'), '', '', { variant: 'primary', onclick: open }),
+    note,
+    vmButton(t('forgot'), 'erase', '', { variant: 'ghost' })
+  ));
   input.focus();
 }

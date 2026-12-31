@@ -1,0 +1,26 @@
+// APK (Capacitor) और browser का अंतर सिर्फ़ इसी file में
+import { closeTopModal } from './ui/sheet.js';
+
+export const isNative = () => Boolean(globalThis.Capacitor?.isNativePlatform?.());
+const plugin = name => globalThis.Capacitor.Plugins[name];
+
+async function share(options) {
+  try { await plugin('Share').share(options); }
+  catch (err) {
+    if (/cancel/i.test(err.message)) throw new DOMException('cancelled', 'AbortError');
+    throw err;
+  }
+}
+export const shareText = text => share({ text });
+export async function shareFile(name, content) {
+  const { uri } = await plugin('Filesystem').writeFile({ path: name, data: content, directory: 'CACHE', encoding: 'utf8' });
+  await share({ files: [uri] });
+}
+export function bindBackButton() {
+  if (!isNative()) return;
+  plugin('App').addListener('backButton', ({ canGoBack }) => {
+    if (closeTopModal()) return;
+    else if (canGoBack) history.back();
+    else plugin('App').exitApp();
+  });
+}
