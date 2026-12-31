@@ -3,8 +3,8 @@
 An offline-first timeline notes PWA and Android APK (Capacitor 8) built with the **VM Single Design System v1.0** and **Tonal Spec v1.0**.
 
 ## Current Version
-- **versionName:** `1.3.0`
-- **versionCode:** `2`
+- **versionName:** `1.3.1`
+- **versionCode:** `3`
 
 ## Local Development & Tests
 No web bundler is required.
@@ -20,7 +20,7 @@ npm test
 - `js/core/ui/` — Shared UI components, custom stacked modals (`vmAlert`/`vmConfirm`/`vmPrompt`), monochrome SVG icons, and shared selectors
 - `js/features/` — Timeline Focus Editor, keyboard-docked 1-line formatting toolbar, search/highlight, settings, backup/restore, PIN screen lock
 - `js/data/` & `js/domain/` — IndexedDB persistence (`timeline-notes`, v2) and pure domain logic
-- `native/android/` — Native Kotlin overlay applied automatically during CI (`AppUpdateChecker.kt`, `VmUpdatePlugin.kt`, `MainActivity.kt`, `FileProvider` XML)
+- `native-overlay/` — Native Kotlin overlay applied automatically during CI (`AppUpdateChecker.kt`, `VmUpdatePlugin.kt`, `MainActivity.kt`, `FileProvider` XML)
 
 ## Android Build & Hybrid In-App Auto-Update
 - **CI Build:** `.github/workflows/build-apk.yml` generates the Capacitor Android project, applies `scripts/apply-native-overlay.sh`, signs with `DEBUG_KEYSTORE`, and uploads `vm-timeline-notes-apk`.

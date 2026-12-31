@@ -11,19 +11,32 @@ echo "Applying native overlay: versionName=$VERSION_NAME versionCode=$VERSION_CO
 RES=android/app/src/main/res
 rm -rf "$RES/mipmap-anydpi-v26"
 for d in "$RES"/mipmap-*; do
+  [ -d "$d" ] || continue
   for n in ic_launcher ic_launcher_round ic_launcher_foreground; do
     cp icons/icon-512.png "$d/$n.png"
   done
 done
 
 # Copy Kotlin updater sources & remove default Java MainActivity to avoid duplicate class
+OVERLAY_KT="native-overlay/app/src/main/java/com/vmappsstudio/timelinenotes"
+OVERLAY_XML="native-overlay/app/src/main/res/xml/update_file_paths.xml"
+
+if [ ! -d "$OVERLAY_KT" ]; then
+  echo "::error::Missing $OVERLAY_KT directory in repository!"
+  exit 1
+fi
+if [ ! -f "$OVERLAY_XML" ]; then
+  echo "::error::Missing $OVERLAY_XML file in repository!"
+  exit 1
+fi
+
 PKG_DIR=android/app/src/main/java/com/vmappsstudio/timelinenotes
 mkdir -p "$PKG_DIR"
 rm -f "$PKG_DIR/MainActivity.java"
-cp native/android/app/src/main/java/com/vmappsstudio/timelinenotes/*.kt "$PKG_DIR/"
+cp "$OVERLAY_KT"/*.kt "$PKG_DIR/"
 
 mkdir -p "$RES/xml"
-cp native/android/app/src/main/res/xml/update_file_paths.xml "$RES/xml/"
+cp "$OVERLAY_XML" "$RES/xml/"
 
 # Patch AndroidManifest.xml with INTERNET, REQUEST_INSTALL_PACKAGES, and update FileProvider paths
 python3 - << 'EOF'
