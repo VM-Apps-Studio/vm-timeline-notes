@@ -80,7 +80,7 @@ elif "androidx.core.content.FileProvider" not in text:
 manifest.write_text(text, encoding="utf-8")
 EOF
 
-# Patch android/build.gradle and android/app/build.gradle for Kotlin + versionCode/versionName
+# Patch android/build.gradle and android/app/build.gradle for Kotlin, versionCode/versionName, and VM_KEYSTORE_* release signing
 python3 - "$VERSION_CODE" "$VERSION_NAME" << 'EOF'
 from pathlib import Path
 import re, sys
@@ -116,6 +116,29 @@ if "kotlinOptions" not in at:
         at,
         count=1,
     )
+
+if "signingConfigs" not in at:
+    signing_block = """
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("VM_KEYSTORE_PATH")
+            if (ksPath) {
+                storeFile file(ksPath)
+                storePassword System.getenv("VM_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("VM_KEY_ALIAS")
+                keyPassword System.getenv("VM_KEY_PASSWORD")
+            }
+        }
+    }
+"""
+    at = re.sub(
+        r"(buildTypes\s*\{[\s\S]*?release\s*\{)",
+        r"\1\n            if (System.getenv('VM_KEYSTORE_PATH')) signingConfig signingConfigs.release",
+        at,
+        count=1,
+    )
+    at = re.sub(r"(buildTypes\s*\{)", signing_block + r"\n    \1", at, count=1)
+
 app_gradle.write_text(at, encoding="utf-8")
 EOF
 

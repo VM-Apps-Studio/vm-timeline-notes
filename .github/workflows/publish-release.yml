@@ -48,21 +48,38 @@ jobs:
       - name: Apply native overlay (icons, version, permissions, auto-updater)
         run: bash scripts/apply-native-overlay.sh "${{ steps.ver.outputs.name }}" "${{ steps.ver.outputs.code }}"
 
-      - name: Restore persistent signing key
+      - name: Restore persistent VM keystore
+        id: ks
         env:
-          KEYSTORE: ${{ secrets.DEBUG_KEYSTORE }}
+          KEYSTORE_B64: ${{ secrets.VM_KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$KEYSTORE" ]; then
-            mkdir -p ~/.android && echo "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
+          if [ -n "$KEYSTORE_B64" ]; then
+            KS_PATH="${RUNNER_TEMP}/vm-release.jks"
+            echo "$KEYSTORE_B64" | base64 -d > "$KS_PATH"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "path=$KS_PATH" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::DEBUG_KEYSTORE secret missing; future updates may fail signature check"
+            echo "::warning::VM_KEYSTORE_BASE64 not set; building debug APK"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
 
       - run: npx cap sync android
-      - run: cd android && ./gradlew assembleDebug --no-daemon
 
-      - name: Stage APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk "${{ steps.ver.outputs.apk }}"
+      - name: Build signed APK
+        env:
+          VM_KEYSTORE_PATH: ${{ steps.ks.outputs.path }}
+          VM_KEYSTORE_PASSWORD: ${{ secrets.VM_KEYSTORE_PASSWORD }}
+          VM_KEY_ALIAS: ${{ secrets.VM_KEY_ALIAS }}
+          VM_KEY_PASSWORD: ${{ secrets.VM_KEY_PASSWORD }}
+        run: |
+          cd android
+          if [ "${{ steps.ks.outputs.signed }}" = "true" ]; then
+            ./gradlew assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk "../${{ steps.ver.outputs.apk }}"
+          else
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk "../${{ steps.ver.outputs.apk }}"
+          fi
 
       - uses: actions/upload-artifact@v6
         with:
@@ -76,7 +93,6 @@ jobs:
           VNAME: ${{ steps.ver.outputs.name }}
           VCODE: ${{ steps.ver.outputs.code }}
           APK_FILE: ${{ steps.ver.outputs.apk }}
-          COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::error::RELEASES_TOKEN secret is missing! Set it via: gh secret set RELEASES_TOKEN -R VM-Apps-Studio/vm-timeline-notes"
