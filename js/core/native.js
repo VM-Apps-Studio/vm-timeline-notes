@@ -33,6 +33,8 @@ export function bindBackButton() {
     if (isDrawerOpen()) { closeDrawer(); return; }
     const nb = document.getElementById('notebooksView');
     if (nb && !nb.hidden) { nb.hidden = true; document.body.classList.remove('nb-open'); return; }
+    const st = document.getElementById('settingsView');
+    if (st && !st.hidden) { st.hidden = true; document.body.classList.remove('st-open'); return; }
     else if (canGoBack) history.back();
     else plugin('App').exitApp();
   });

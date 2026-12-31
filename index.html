@@ -25,20 +25,42 @@
     <input id="q" type="search" autocomplete="off">
     <button data-action="closeSearch" id="searchCloseBtn" class="bar-icon-btn" aria-label="Close"></button>
   </div>
-  <div id="filters" hidden>
-    <select id="mode"><option value="upto"></option><option value="day"></option><option value="month"></option><option value="range"></option></select>
-    <input id="from" type="date"><input id="to" type="date" hidden>
-    <button data-action="sort" id="sortBtn"></button>
-    <button data-action="clear" id="clearBtn"></button>
-    <select id="color"><option value=""></option><option value="1">●</option><option value="2">●</option><option value="3">●</option><option value="4">●</option><option value="5">●</option></select>
-    <label class="filter-check"><input id="all" type="checkbox"> <span id="allLabel"></span></label>
-    <small id="hint"></small>
+  <div id="filters" class="vm-filter-card" hidden>
+    <div class="vm-seg" id="modeSeg" role="tablist">
+      <button type="button" class="vm-seg-btn is-active" data-mode="upto"></button>
+      <button type="button" class="vm-seg-btn" data-mode="day"></button>
+      <button type="button" class="vm-seg-btn" data-mode="month"></button>
+      <button type="button" class="vm-seg-btn" data-mode="range"></button>
+    </div>
+    <select id="mode" hidden><option value="upto"></option><option value="day"></option><option value="month"></option><option value="range"></option></select>
+    <div class="vm-filter-dates" id="dateRow">
+      <input id="from" type="date">
+      <input id="to" type="date" hidden>
+    </div>
+    <div class="vm-filter-colors" id="colorSeg">
+      <button type="button" class="vm-fc-all is-active" data-color="" id="colorAllBtn"></button>
+      <button type="button" class="vm-fc-dot c1" data-color="1" aria-label="Color 1"></button>
+      <button type="button" class="vm-fc-dot c2" data-color="2" aria-label="Color 2"></button>
+      <button type="button" class="vm-fc-dot c3" data-color="3" aria-label="Color 3"></button>
+      <button type="button" class="vm-fc-dot c4" data-color="4" aria-label="Color 4"></button>
+      <button type="button" class="vm-fc-dot c5" data-color="5" aria-label="Color 5"></button>
+    </div>
+    <select id="color" hidden><option value=""></option><option value="1">●</option><option value="2">●</option><option value="3">●</option><option value="4">●</option><option value="5">●</option></select>
+    <div class="vm-filter-foot">
+      <div class="vm-filter-foot-left">
+        <label class="vm-toggle-pill"><input id="all" type="checkbox"><span id="allLabel"></span></label>
+        <button type="button" class="vm-filter-chip" data-action="sort" id="sortBtn"></button>
+      </div>
+      <button type="button" class="vm-filter-clear" data-action="clear" id="clearBtn"></button>
+    </div>
+    <small class="vm-filter-hint" id="hint"></small>
   </div>
 </header>
 <aside id="onday"></aside>
 <main id="timeline"></main>
 <section id="focusEditor" class="focus-editor" hidden></section>
 <section id="notebooksView" class="nb-view" hidden></section>
+<section id="settingsView" class="st-view" hidden></section>
 <pre id="print"></pre>
 <div id="vmDrawerBackdrop" class="vm-drawer-backdrop" hidden></div>
 <aside id="vmDrawer" class="vm-drawer" hidden aria-label="Menu"></aside>

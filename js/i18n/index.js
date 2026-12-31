@@ -113,3 +113,24 @@ Object.assign(STRINGS.en, {
   shareAsTxt: 'Plain Text (.txt)', shareAsTxtHint: 'Simple text (best for WhatsApp or SMS)',
   activePage: 'Current notebook', navQuick: 'Tools'
 });
+
+Object.assign(STRINGS.hi, {
+  stBackupSec: 'बैकअप और रीस्टोर', stBackupHint: 'सभी नोट्स और नोटबुक की सुरक्षित JSON कॉपी बनाएँ',
+  stRestoreHint: 'पुरानी बैकअप फ़ाइल चुनकर नोट्स वापस लाएँ',
+  stExportSec: 'एक्सपोर्ट', stTxtHint: 'चालू नोटबुक को सादे टेक्स्ट में सेव करें',
+  stCsvHint: 'स्प्रेडशीट / Excel के लिए टेबल फ़ॉर्मेट', stPrintHint: 'प्रिंट करें या PDF बनाएँ',
+  stSecuritySec: 'सुरक्षा और ऐप', stPinOn: 'चालू', stPinOff: 'बंद',
+  stPinHint: 'ऐप खोलने पर 4–8 अंकों का स्क्रीन लॉक', stUpdateHint: 'नया वर्ज़न जाँचें और इंस्टॉल करें',
+  stDangerSec: 'सावधानी क्षेत्र', stEraseHint: '4-लेयर सुरक्षा जाँच के साथ पूरा डेटा साफ़ करें',
+  colorAllShort: 'सभी'
+});
+Object.assign(STRINGS.en, {
+  stBackupSec: 'Backup & Restore', stBackupHint: 'Save a complete JSON copy of all notes & notebooks',
+  stRestoreHint: 'Pick a backup file to restore your notes',
+  stExportSec: 'Export', stTxtHint: 'Save current notebook as plain text',
+  stCsvHint: 'Spreadsheet table format for Excel / Sheets', stPrintHint: 'Print or save as PDF',
+  stSecuritySec: 'Security & App', stPinOn: 'On', stPinOff: 'Off',
+  stPinHint: '4–8 digit screen lock when opening the app', stUpdateHint: 'Check for and install the latest version',
+  stDangerSec: 'Danger Zone', stEraseHint: 'Permanently wipe all data with 4-layer protection',
+  colorAllShort: 'All'
+});

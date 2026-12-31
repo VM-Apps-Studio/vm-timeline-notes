@@ -5,7 +5,9 @@ import { searchEntries } from '../../domain/search.js';
 import { el } from '../../core/dom.js';
 import { vmButton, vmChip, vmInput, vmSectionCard, vmActionRow } from '../../core/ui/components.js';
 import { vmAlert, vmConfirm, vmPrompt } from '../../core/ui/dialogs.js';
+import { CONFIG } from '../../config.js';
 import { openSheet, shut } from '../../core/ui/sheet.js';
+import { setIcon } from '../../core/ui/icons.js';
 import { closeDrawer } from '../../core/ui/drawer.js';
 import { aliveEntries, pageEntries, findEntry, todayIso } from '../../core/ui/selectors.js';
 import { t, prefs, currentLang } from '../../i18n/index.js';
@@ -40,34 +42,120 @@ async function restore(file) {
   if (replace) for (const key of ['lang', 'theme', 'order']) if (typeof data.settings?.[key] === 'string') prefs.set(key, data.settings[key]);
   location.reload();
 }
-export function settingsSheet() {
-  closeDrawer();
-  const last = Number(prefs.get('lastBackup', '0'));
-  const file = vmInput({ type: 'file', id: 'restoreFile', accept: '.json,application/json' });
-  file.onchange = () => file.files[0] && restore(file.files[0]).catch(() => vmAlert(t('failed')));
-  openSheet(t('settings'),
-    vmSectionCard(
-      el('p', { className: 'vm-muted', textContent: `${t('lastBackup')}: ${last ? formatParts(last).date : t('never')}` }),
-      vmActionRow(vmButton(t('backup'), 'backup', '', { variant: 'primary' })),
-      el('label', { className: 'vm-file-label' }, el('span', { textContent: t('restore') }), file)
+export function closeSettings() {
+  const host = document.getElementById('settingsView');
+  if (!host) return;
+  host.hidden = true;
+  host.replaceChildren();
+  document.body.classList.remove('st-open');
+}
+
+function stRow({ icon, title, subtitle = '', action = '', badge = '', danger = false, control = null }) {
+  const ico = el('span', { className: 'st-row-ico' });
+  setIcon(ico, icon, 19);
+  const badgeNode = badge ? el('span', { className: `st-badge${danger ? ' is-danger' : ''}`, textContent: badge }) : null;
+  const tag = control ? 'label' : 'button';
+  const props = {
+    className: `st-row${danger ? ' is-danger' : ''}`,
+    ...(tag === 'button' ? { type: 'button', 'data-action': action } : {})
+  };
+  return el(tag, props,
+    ico,
+    el('span', { className: 'st-row-copy' },
+      el('strong', { className: 'st-row-title', textContent: title }),
+      subtitle ? el('small', { className: 'st-row-sub', textContent: subtitle }) : null
     ),
-    vmSectionCard(
-      vmActionRow(
-        vmChip(t('txt'), 'txt', '', { utility: true }),
-        vmChip(t('csv'), 'csv', '', { utility: true }),
-        isNative() ? null : vmChip(t('print'), 'print', '', { utility: true })
-      )
-    ),
-    vmSectionCard(
-      vmActionRow(
-        vmButton(t(hasPin() ? 'removePin' : 'setPin'), 'pinLock', '', { variant: 'secondary' }),
-        vmButton(t('checkUpdate'), 'checkUpdate', '', { variant: 'secondary' }),
-        vmButton(t('erase'), 'erase', '', { variant: 'danger' })
-      )
-    ),
-    el('p', { className: 'vm-muted', textContent: t('help') })
+    badgeNode,
+    control
   );
 }
+
+export function settingsSheet() {
+  closeDrawer();
+  shut();
+  const host = document.getElementById('settingsView');
+  if (!host) return;
+
+  const last = Number(prefs.get('lastBackup', '0'));
+  const file = el('input', { type: 'file', id: 'restoreFile', className: 'st-file-hidden', accept: '.json,application/json' });
+  file.onchange = () => file.files[0] && restore(file.files[0]).catch(() => vmAlert(t('failed')));
+
+  const backBtn = vmButton('', 'closeSettings', '', { variant: 'icon', ariaLabel: t('back') });
+  setIcon(backBtn, 'back', 22);
+
+  const topBar = el('header', { className: 'nb-bar' },
+    backBtn,
+    el('h2', { className: 'nb-bar-title', textContent: t('settings') })
+  );
+
+  const backupSec = el('section', { className: 'st-sec' },
+    el('h3', { className: 'st-sec-title', textContent: t('stBackupSec') }),
+    el('div', { className: 'st-group' },
+      stRow({
+        icon: 'fileCode',
+        title: t('backup'),
+        subtitle: `${t('lastBackup')}: ${last ? formatParts(last).date : t('never')}`,
+        action: 'backup'
+      }),
+      stRow({
+        icon: 'history',
+        title: t('restore'),
+        subtitle: t('stRestoreHint'),
+        control: file
+      })
+    )
+  );
+
+  const exportSec = el('section', { className: 'st-sec' },
+    el('h3', { className: 'st-sec-title', textContent: t('stExportSec') }),
+    el('div', { className: 'st-group' },
+      stRow({ icon: 'fileText', title: t('txt'), subtitle: t('stTxtHint'), action: 'txt', badge: 'TXT' }),
+      stRow({ icon: 'fileText', title: t('csv'), subtitle: t('stCsvHint'), action: 'csv', badge: 'CSV' }),
+      isNative() ? null : stRow({ icon: 'fileText', title: t('print'), subtitle: t('stPrintHint'), action: 'print' })
+    )
+  );
+
+  const pinActive = hasPin();
+  const securitySec = el('section', { className: 'st-sec' },
+    el('h3', { className: 'st-sec-title', textContent: t('stSecuritySec') }),
+    el('div', { className: 'st-group' },
+      stRow({
+        icon: 'lock',
+        title: t(pinActive ? 'removePin' : 'setPin'),
+        subtitle: t('stPinHint'),
+        action: 'pinLock',
+        badge: t(pinActive ? 'stPinOn' : 'stPinOff')
+      }),
+      stRow({
+        icon: 'update',
+        title: t('checkUpdate'),
+        subtitle: t('stUpdateHint'),
+        action: 'checkUpdate',
+        badge: `v${CONFIG.appVersion}`
+      })
+    )
+  );
+
+  const dangerSec = el('section', { className: 'st-sec' },
+    el('h3', { className: 'st-sec-title is-danger', textContent: t('stDangerSec') }),
+    el('div', { className: 'st-group is-danger' },
+      stRow({
+        icon: 'trash',
+        title: t('erase'),
+        subtitle: t('stEraseHint'),
+        action: 'erase',
+        danger: true
+      })
+    )
+  );
+
+  const footerNote = el('p', { className: 'st-footer', textContent: t('help') });
+
+  host.replaceChildren(topBar, el('div', { className: 'st-body' }, backupSec, exportSec, securitySec, dangerSec, footerNote));
+  host.hidden = false;
+  document.body.classList.add('st-open');
+}
+
 function print() {
   document.getElementById('print').textContent = toText(onPage());
   shut();
@@ -206,7 +294,7 @@ async function eraseGuard({ skipPin = false } = {}) {
 }
 
 export const settingsActions = {
-  settings: settingsSheet, backup, print,
+  settings: settingsSheet, closeSettings, backup, print,
   async checkUpdate() {
     closeDrawer();
     const handled = await checkForUpdates(currentLang());
