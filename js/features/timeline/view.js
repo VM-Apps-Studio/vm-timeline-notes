@@ -212,7 +212,7 @@ export function render(rows, state, onEdit, search) {
   const { openId, closed } = state;
   const byMonth = !search || !search.q.trim() || search.sort === 'date';
   const nodes = [];
-  if (search) nodes.push(el('p', { className: 'summary', role: 'status', textContent: `${rows.length} ${t('results')}` }));
+  if (search) nodes.push(el('p', { className: 'summary', role: 'status', textContent: `${rows.length} ${t(rows.length === 1 ? 'resultOne' : 'results')}` }));
   const groups = new Map();
   let activeRow = null;
   for (const row of rows) {

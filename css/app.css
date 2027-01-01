@@ -1481,17 +1481,29 @@ body.nb-open { overflow: hidden; }
 .nb-empty { padding: var(--vm-space-4); text-align: center; }
 
 /* === v1.9.0: Modern 1-Card Segmented Filter Panel === */
+.vm-filter-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: color-mix(in srgb, var(--vm-backdrop) 35%, transparent);
+}
+.vm-filter-backdrop[hidden] { display: none; }
 .vm-filter-card {
-  width: 100%;
+  position: fixed;
+  top: var(--vm-filter-top, 64px);
+  left: var(--vm-space-3);
+  right: var(--vm-space-3);
+  max-width: 480px;
+  margin: 0 auto;
+  z-index: 6;
   display: flex;
   flex-direction: column;
   gap: var(--vm-space-3);
-  margin-top: var(--vm-space-2);
   padding: var(--vm-space-3);
   border-radius: var(--vm-radius-lg);
   background: var(--vm-card);
   border: var(--vm-border-w) solid var(--vm-divider);
-  box-shadow: var(--vm-shadow-card);
+  box-shadow: var(--vm-shadow-btn);
 }
 .vm-filter-card[hidden] { display: none; }
 .vm-seg {
@@ -1504,7 +1516,7 @@ body.nb-open { overflow: hidden; }
   border: var(--vm-border-w) solid var(--vm-divider);
 }
 .vm-seg-btn {
-  min-height: 32px;
+  min-height: 34px;
   border: 0;
   border-radius: var(--vm-radius-pill);
   background: transparent;
@@ -1514,7 +1526,9 @@ body.nb-open { overflow: hidden; }
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  padding: 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 6px;
 }
 .vm-seg-btn.is-active {
   background: var(--vm-primary);
@@ -1542,10 +1556,11 @@ body.nb-open { overflow: hidden; }
 .vm-filter-colors {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--vm-space-2);
 }
 .vm-fc-all {
-  height: 28px;
+  height: 30px;
   padding: 0 var(--vm-space-3);
   border-radius: var(--vm-radius-pill);
   border: var(--vm-border-w) solid var(--vm-divider);
@@ -1555,6 +1570,7 @@ body.nb-open { overflow: hidden; }
   font-size: var(--vm-text-caption);
   font-weight: 600;
   cursor: pointer;
+  flex-shrink: 0;
 }
 .vm-fc-all.is-active {
   background: var(--vm-primary-container);
@@ -1562,12 +1578,13 @@ body.nb-open { overflow: hidden; }
   border-color: var(--vm-primary);
 }
 .vm-fc-dot {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   border: 2px solid transparent;
   padding: 0;
   cursor: pointer;
+  flex-shrink: 0;
 }
 .vm-fc-dot.c1 { background: var(--vm-c1); }
 .vm-fc-dot.c2 { background: var(--vm-c2); }
@@ -1619,6 +1636,7 @@ body.nb-open { overflow: hidden; }
   font-weight: 600;
   cursor: pointer;
 }
+.vm-filter-chip[hidden] { display: none; }
 .vm-filter-clear {
   height: 30px;
   padding: 0 var(--vm-space-3);
@@ -1632,7 +1650,7 @@ body.nb-open { overflow: hidden; }
   cursor: pointer;
 }
 .vm-filter-clear.is-active {
-  color: var(--vm-primary);
+  color: var(--vm-on-primary-container);
   background: var(--vm-primary-container);
 }
 .vm-filter-hint {
@@ -1647,14 +1665,12 @@ body.nb-open { overflow: hidden; }
   position: absolute;
   top: 5px;
   right: 5px;
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: var(--vm-primary);
+  background: var(--vm-on-bar);
+  border: 1.5px solid var(--vm-bar-bg);
 }
-
-/* === v1.9.0: Full-Screen Professional Settings Page === */
-body.st-open { overflow: hidden; }
 .st-view {
   position: fixed;
   inset: 0;

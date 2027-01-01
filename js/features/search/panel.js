@@ -4,11 +4,43 @@ export const query = { q: '', mode: 'upto', from: '', to: '', sort: 'count', col
 export const isSearching = () => Boolean(query.q.trim() || query.from || query.color);
 const $ = id => document.getElementById(id);
 
+let notifyChange = () => {};
+
+export function isFiltersOpen() {
+  const el = $('filters');
+  return Boolean(el && !el.hidden);
+}
+
+export function positionFilters() {
+  const bar = $('topBar');
+  const card = $('filters');
+  if (!bar || !card) return;
+  const bottom = Math.max(0, Math.round(bar.getBoundingClientRect().bottom));
+  document.documentElement.style.setProperty('--vm-filter-top', `${bottom + 8}px`);
+}
+
+export function openFilters() {
+  positionFilters();
+  $('filters').hidden = false;
+  const bd = $('filterBackdrop');
+  if (bd) bd.hidden = false;
+  $('filterBtn')?.setAttribute('aria-expanded', 'true');
+}
+
+export function closeFilters() {
+  const card = $('filters');
+  if (card) card.hidden = true;
+  const bd = $('filterBackdrop');
+  if (bd) bd.hidden = true;
+  $('filterBtn')?.setAttribute('aria-expanded', 'false');
+}
+
 function syncVisuals() {
   const modeSeg = $('modeSeg');
   if (modeSeg) {
     for (const btn of modeSeg.querySelectorAll('[data-mode]')) {
-      btn.textContent = t(btn.dataset.mode);
+      btn.textContent = t(`${btn.dataset.mode}Short`);
+      btn.setAttribute('aria-label', t(btn.dataset.mode));
       btn.classList.toggle('is-active', btn.dataset.mode === query.mode);
     }
   }
@@ -22,9 +54,12 @@ function syncVisuals() {
   }
   const dateRow = $('dateRow');
   if (dateRow) dateRow.classList.toggle('is-range', query.mode === 'range');
+  const hasQuery = Boolean(query.q.trim());
+  const sortBtn = $('sortBtn');
+  if (sortBtn) sortBtn.hidden = !hasQuery;
   const hasFilter = Boolean(query.from || query.color || query.all);
   $('filterBtn')?.classList.toggle('has-filter', hasFilter);
-  $('clearBtn')?.classList.toggle('is-active', hasFilter || Boolean(query.q.trim()));
+  $('clearBtn')?.classList.toggle('is-active', hasFilter || hasQuery);
 }
 
 export function labelPanel() {
@@ -43,6 +78,13 @@ export function labelPanel() {
   syncVisuals();
 }
 
+export function clearQueryText() {
+  const input = $('q');
+  if (input) input.value = '';
+  if (query.q !== '') notifyChange({ q: '' });
+  else syncVisuals();
+}
+
 export function bindPanel(onChange) {
   let position = 0;
   const change = patch => {
@@ -50,10 +92,10 @@ export function bindPanel(onChange) {
     if (!was) position = scrollY;
     Object.assign(query, patch);
     $('to').hidden = query.mode !== 'range';
-    $('filterBtn').classList.toggle('on', Boolean(query.from));
     labelPanel();
     Promise.resolve(onChange()).then(() => { if (was && !isSearching()) scrollTo(0, position); });
   };
+  notifyChange = change;
 
   $('all').onchange = e => change({ all: e.target.checked });
   for (const key of ['q', 'mode', 'from', 'to', 'color']) $(key).oninput = e => change({ [key]: e.target.value });
@@ -72,13 +114,16 @@ export function bindPanel(onChange) {
     change({ color: btn.dataset.color });
   });
 
+  $('filterBackdrop')?.addEventListener('click', () => closeFilters());
+  addEventListener('resize', () => { if (isFiltersOpen()) positionFilters(); });
+
   return {
-    filter: () => { $('filters').hidden = !$('filters').hidden; },
+    filter: () => { if (isFiltersOpen()) closeFilters(); else openFilters(); },
     sort: () => change({ sort: query.sort === 'count' ? 'date' : 'count' }),
     clear: () => {
       $('q').value = $('from').value = $('to').value = $('color').value = '';
       $('all').checked = false;
-      $('filters').hidden = true;
+      closeFilters();
       change({ q: '', from: '', to: '', color: '', all: false });
     }
   };

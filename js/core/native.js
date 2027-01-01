@@ -31,6 +31,19 @@ export function bindBackButton() {
     if (isPopoverOpen()) { closePopover(); return; }
     if (closeTopModal()) return;
     if (isDrawerOpen()) { closeDrawer(); return; }
+    const flt = document.getElementById('filters');
+    if (flt && !flt.hidden) {
+      flt.hidden = true;
+      const bd = document.getElementById('filterBackdrop');
+      if (bd) bd.hidden = true;
+      document.getElementById('filterBtn')?.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    const bar = document.getElementById('topBar');
+    if (bar && bar.classList.contains('search-open')) {
+      document.getElementById('searchCloseBtn')?.click();
+      return;
+    }
     const nb = document.getElementById('notebooksView');
     if (nb && !nb.hidden) { nb.hidden = true; document.body.classList.remove('nb-open'); return; }
     const st = document.getElementById('settingsView');

@@ -134,3 +134,12 @@ Object.assign(STRINGS.en, {
   stDangerSec: 'Danger Zone', stEraseHint: 'Permanently wipe all data with 4-layer protection',
   colorAllShort: 'All'
 });
+
+Object.assign(STRINGS.hi, {
+  uptoShort: 'तक', dayShort: 'दिन', monthShort: 'महीना', rangeShort: 'रेंज',
+  resultOne: 'कड़ी मिली'
+});
+Object.assign(STRINGS.en, {
+  uptoShort: 'Up to', dayShort: 'Day', monthShort: 'Month', rangeShort: 'Range',
+  resultOne: 'entry found'
+});

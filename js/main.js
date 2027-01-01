@@ -3,7 +3,7 @@ import { t, toggleLang, currentLang, prefs } from './i18n/index.js';
 import { setIcon } from './core/ui/icons.js';
 import { actions, load, refresh, close, flush, state, remember } from './features/timeline/controller.js';
 import { applyFormat, syncToolbarState } from './features/editor/editor.js';
-import { bindPanel, labelPanel } from './features/search/panel.js';
+import { bindPanel, labelPanel, closeFilters, isFiltersOpen, clearQueryText } from './features/search/panel.js';
 import { jump } from './features/search/highlight.js';
 import { bindScroller } from './features/organize/scroller.js';
 import { settingsActions, showOnThisDay, remind } from './features/settings/settings.js';
@@ -56,6 +56,7 @@ function bindViewport() {
 }
 
 function openSearch() {
+  closeFilters();
   const bar = document.getElementById('topBar');
   const box = document.getElementById('searchBox');
   bar.classList.add('search-open');
@@ -68,7 +69,14 @@ function closeSearch() {
   const box = document.getElementById('searchBox');
   bar.classList.remove('search-open');
   box.hidden = true;
+  clearQueryText();
 }
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (isFiltersOpen()) { closeFilters(); return; }
+  if (document.getElementById('topBar')?.classList.contains('search-open')) { closeSearch(); }
+});
 
 function labels() {
   labelPanel();
