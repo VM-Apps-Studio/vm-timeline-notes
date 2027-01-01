@@ -1758,3 +1758,140 @@ body.nb-open { overflow: hidden; }
   line-height: 1.5;
   text-align: center;
 }
+
+/* Contextual Multi-Selection Bar & Circular Checkboxes (v1.9.2) */
+.vm-select-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: var(--vm-space-2);
+  min-height: 56px;
+  padding: max(var(--vm-space-2), var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) var(--vm-space-2) var(--vm-space-2);
+  background: var(--vm-bar-bg);
+  color: var(--vm-on-bar);
+  box-shadow: var(--vm-shadow-btn);
+}
+.vm-select-bar[hidden] { display: none; }
+.vm-select-count {
+  font-size: var(--vm-text-title);
+  font-weight: 600;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vm-select-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.vm-select-actions .bar-icon-btn.is-active {
+  background: color-mix(in srgb, var(--vm-on-bar) 22%, transparent);
+}
+.vm-sel-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--vm-outline);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: var(--vm-space-2);
+  background: transparent;
+  color: var(--vm-on-primary);
+}
+.vm-sel-check.is-checked {
+  background: var(--vm-primary);
+  border-color: var(--vm-primary);
+}
+.card.is-selected,
+.nb-row.is-selected {
+  outline: 2px solid var(--vm-primary);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--vm-primary) 10%, var(--vm-card));
+}
+.nb-sel-bar {
+  background: var(--vm-bar-bg);
+  color: var(--vm-on-bar);
+}
+/* Focus Editor Part Header with 1-Tap Copy Icon */
+.focus-part-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vm-space-2);
+  margin-top: var(--vm-space-3);
+}
+.focus-part-head .stamp { margin: 0; }
+.focus-part-copy {
+  min-width: 30px;
+  min-height: 30px;
+  width: 30px;
+  height: 30px;
+  color: var(--vm-muted);
+  opacity: 0.85;
+}
+
+/* Compact Note Word & Section Stats Badge (v1.9.3) */
+.vm-note-stats {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--vm-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+  opacity: 0.78;
+  padding: 0 2px;
+}
+
+/* Dynamic Word (w) & Section (§) Range Sliders (v1.9.4) */
+.vm-filter-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vm-space-3);
+  padding-top: var(--vm-space-2);
+  border-top: var(--vm-border-w) solid var(--vm-divider);
+}
+.vm-filter-sliders[hidden],
+.vm-slider-row[hidden] { display: none; }
+.vm-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.vm-slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--vm-text-caption);
+}
+.vm-slider-key {
+  font-weight: 700;
+  color: var(--vm-ink);
+}
+.vm-slider-val {
+  font-weight: 600;
+  color: var(--vm-primary);
+  font-variant-numeric: tabular-nums;
+}
+.vm-range {
+  width: 100%;
+  accent-color: var(--vm-primary);
+  cursor: pointer;
+  margin: 0;
+  height: 24px;
+}
+.vm-slider-bounds {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--vm-muted);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}

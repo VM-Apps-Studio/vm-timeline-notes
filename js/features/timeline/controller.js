@@ -1,6 +1,6 @@
 import { CONFIG } from '../../config.js';
 import { repository } from '../../data/repository.js';
-import { createEntry, createBlock, isEmpty, addEvent, pruneBlocks, headingOf, formatParts } from '../../domain/entry.js';
+import { createEntry, createBlock, isEmpty, addEvent, pruneBlocks, headingOf, formatParts, countWords, sectionCount } from '../../domain/entry.js';
 import { searchEntries } from '../../domain/search.js';
 import { isExpired, parseTags, nearest } from '../../domain/organize.js';
 import { el } from '../../core/dom.js';
@@ -13,11 +13,15 @@ import { openColorPicker } from '../../core/ui/colorPicker.js';
 import { setIcon } from '../../core/ui/icons.js';
 import { aliveEntries, pageEntries, findEntry, yearOf } from '../../core/ui/selectors.js';
 import { t, prefs } from '../../i18n/index.js';
-import { query, isSearching } from '../search/panel.js';
+import { query, isSearching, syncDynamicSliders } from '../search/panel.js';
 import { pages, page, currentId, setCurrent, loadPages, savePage, removePage } from '../organize/store.js';
 import { render, setStatus, showToast, stampText, requestFlip } from './view.js';
 
-export const state = { entries: [], openId: null, menuId: null, closed: new Set() };
+export const state = {
+  entries: [], openId: null, menuId: null, closed: new Set(),
+  selectMode: false, selectedIds: new Set(), visibleIds: [],
+  nbSelectMode: false, nbSelectedIds: new Set()
+};
 let timer, queue = Promise.resolve();
 const find = id => findEntry(state.entries, id);
 const targetId = id => id || state.menuId || state.openId;
@@ -36,11 +40,33 @@ function sortList(list) {
 
 export function refresh() {
   const searching = isSearching();
-  const list = sortList(searching && query.all ? alive() : onPage());
-  const rows = searching ? searchEntries(list, query, state.openId) : list.map(entry => ({ entry }));
+  const scopeList = query.all ? alive() : onPage();
+  let maxWords = 0;
+  let maxSections = 1;
+  for (const e of scopeList) {
+    const wc = typeof e.wordCount === 'number' ? e.wordCount : countWords(e);
+    if (wc > maxWords) maxWords = wc;
+    const sc = sectionCount(e);
+    if (sc > maxSections) maxSections = sc;
+  }
+  syncDynamicSliders({ maxWords, maxSections });
+  const list = sortList(scopeList);
+  let rows = searching ? searchEntries(list, query, state.openId) : list.map(entry => ({ entry }));
+  if (query.minWords > 0 || query.minSections > 1) {
+    rows = rows.filter(({ entry }) => {
+      const wc = typeof entry.wordCount === 'number' ? entry.wordCount : countWords(entry);
+      const sc = sectionCount(entry);
+      if (query.minWords > 0 && wc < query.minWords) return false;
+      if (query.minSections > 1 && sc < query.minSections) return false;
+      return true;
+    });
+  }
   document.getElementById('pageName').textContent = page(currentId()).name + (locked(currentId()) ? ' 🔒' : '');
   document.getElementById('addBtn').hidden = locked(currentId());
+  state.visibleIds = rows.map(r => r.entry.id);
   render(rows, state, onEdit, searching ? query : null);
+  updateSelectBar();
+  bindLongPress();
 }
 export async function load() {
   await loadPages();
@@ -60,7 +86,7 @@ function write(job) {
   queue = result.catch(() => {});
   return result;
 }
-const save = entry => write(() => repository.save(entry));
+const save = entry => { entry.wordCount = countWords(entry); return write(() => repository.save(entry)); };
 export async function flush() {
   clearTimeout(timer);
   const entry = find(state.openId);
@@ -112,7 +138,7 @@ async function changeById(id, patch) {
   refresh();
 }
 async function switchPage(id) {
-  remember(); await settle(); setCurrent(id); shut(); refresh();
+  remember(); await settle(); setCurrent(id); shut(); closeNotebooks(); exitSelect(); refresh();
   scrollTo(0, Number(prefs.get(`y:${id}`, '0')));
 }
 const trash = () => {
@@ -210,6 +236,7 @@ function noteMenu(id) {
     readOnly ? null : popItem(entry.pinned ? 'pinFilled' : 'pin', t(entry.pinned ? 'unpin' : 'pin'), 'pin', entry.id),
     readOnly ? null : popItem('tag', t('tags'), 'tags', entry.id),
     readOnly ? null : popItem('move', t('move'), 'moveMenu', entry.id),
+    popItem('copy', t('copy'), 'copyEntry', entry.id),
     popItem('share', t('share'), 'share', entry.id),
     popItem('history', t('log'), 'accessLog', entry.id),
     readOnly ? null : divider(),
@@ -246,6 +273,8 @@ function closeNotebooks() {
   const host = document.getElementById('notebooksView');
   if (!host) return;
   host.hidden = true;
+  state.nbSelectMode = false;
+  state.nbSelectedIds.clear();
   host.replaceChildren();
   document.body.classList.remove('nb-open');
 }
@@ -278,11 +307,26 @@ function notebooksSheet() {
   const addBtn = vmButton('', 'newPage', '', { variant: 'icon', ariaLabel: t('newPage') });
   setIcon(addBtn, 'plus', 22);
 
-  const topBar = el('header', { className: 'nb-bar' },
-    backBtn,
-    el('h2', { className: 'nb-bar-title', textContent: `${t('notebooks')} (${allPages.length})` }),
-    addBtn
-  );
+  const nbCancelBtn = vmButton('', 'nbExitSelect', '', { variant: 'icon', ariaLabel: t('cancelSelect') });
+  setIcon(nbCancelBtn, 'close', 20);
+  const nbAllBtn = vmButton('', 'nbSelectAll', '', { variant: 'icon', ariaLabel: t('selectAll') });
+  setIcon(nbAllBtn, 'selectAll', 20);
+  const nbLockBtn = vmButton('', 'nbLockSelected', '', { variant: 'icon', ariaLabel: t('lock') });
+  setIcon(nbLockBtn, 'lock', 19);
+  const nbDelBtn = vmButton('', 'nbDeleteSelected', '', { variant: 'icon', ariaLabel: t('delPage') });
+  setIcon(nbDelBtn, 'trash', 19);
+
+  const topBar = state.nbSelectMode
+    ? el('header', { className: 'nb-bar nb-sel-bar' },
+        nbCancelBtn,
+        el('h2', { className: 'nb-bar-title', textContent: `${state.nbSelectedIds.size} ${t('selectedCount')}` }),
+        el('div', { className: 'vm-select-actions' }, nbAllBtn, nbLockBtn, nbDelBtn)
+      )
+    : el('header', { className: 'nb-bar' },
+        backBtn,
+        el('h2', { className: 'nb-bar-title', textContent: `${t('notebooks')} (${allPages.length})` }),
+        addBtn
+      );
 
   const listWrap = el('div', { className: 'nb-list' });
   const renderList = (filterText = '') => {
@@ -298,28 +342,34 @@ function notebooksSheet() {
       const nbIcon = el('span', { className: 'nb-row-ico' });
       setIcon(nbIcon, p.locked ? 'lock' : 'notebook', 19);
 
+      const isNbSel = state.nbSelectMode && state.nbSelectedIds.has(p.id);
+      const nbCheck = state.nbSelectMode
+        ? el('span', { className: `vm-sel-check${isNbSel ? ' is-checked' : ''}`, 'aria-hidden': 'true' })
+        : null;
+      if (nbCheck && isNbSel) setIcon(nbCheck, 'check', 16);
+
       const mainBtn = el('button', {
         type: 'button',
         className: 'nb-row-main',
-        'data-action': 'openPage',
+        'data-action': state.nbSelectMode ? 'nbToggleSelect' : 'openPage',
         'data-id': p.id
       },
-        nbIcon,
+        nbCheck || nbIcon,
         el('span', { className: 'nb-row-copy' },
           el('strong', { className: 'nb-row-name', textContent: p.name }),
           el('small', { className: 'nb-row-meta', textContent: `${list.length} · ${span}` })
         )
       );
 
-      const moreBtn = vmButton('', 'nbMenu', p.id, {
+      const moreBtn = state.nbSelectMode ? null : vmButton('', 'nbMenu', p.id, {
         variant: 'icon',
         className: 'nb-row-more',
         ariaLabel: t('more')
       });
-      setIcon(moreBtn, 'moreH', 18);
+      if (moreBtn) setIcon(moreBtn, 'moreH', 18);
 
       return el('div', {
-        className: `nb-row${p.id === current.id ? ' is-active' : ''}`,
+        className: `nb-row${p.id === current.id && !state.nbSelectMode ? ' is-active' : ''}${isNbSel ? ' is-selected' : ''}`,
         'data-nb-row': p.id
       }, mainBtn, moreBtn);
     }));
@@ -397,6 +447,159 @@ function menu() {
   openDrawer(header, primarySection, toolsSection, appSection);
 }
 const ask = async (label, value = '') => ((await vmPrompt(label, value)) || '').trim();
+
+
+// --- Smart 1-Tap Copy (plain text + HTML, zero MD syntax clutter) ---
+function blockToPlain(b) {
+  if (!b) return '';
+  if (b.text && b.text.trim()) return b.text.trim();
+  const tmp = document.createElement('div');
+  tmp.innerHTML = b.html || '';
+  return (tmp.innerText || tmp.textContent || '').trim();
+}
+function blockToHtml(b) {
+  if (!b) return '';
+  if (b.html && b.html.trim()) return b.html.trim();
+  const p = document.createElement('p');
+  p.textContent = blockToPlain(b);
+  return p.outerHTML;
+}
+function entryToClipboard(entry) {
+  const title = headingOf(entry);
+  const parts = (entry.blocks || []).filter(b => blockToPlain(b));
+  const plainParts = parts.map(b => blockToPlain(b));
+  const plain = [title, ...plainParts].filter(Boolean).join('\n\n');
+  const h = document.createElement('h3');
+  h.textContent = title || '';
+  const html = [title ? h.outerHTML : '', ...parts.map(b => blockToHtml(b))].filter(Boolean).join('\n');
+  return { plain, html };
+}
+async function copyRich(plain, html) {
+  if (!plain) return false;
+  try {
+    if (globalThis.ClipboardItem && navigator.clipboard?.write) {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'text/plain': new Blob([plain], { type: 'text/plain' }),
+          'text/html': new Blob([html || plain], { type: 'text/html' })
+        })
+      ]);
+      return true;
+    }
+  } catch {}
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(plain);
+      return true;
+    }
+  } catch {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = plain;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch { return false; }
+}
+
+// --- Multi-Selection Bar & Long-Press ---
+let lpBound = false;
+function updateSelectBar() {
+  const bar = document.getElementById('selectBar');
+  if (!bar) return;
+  bar.hidden = !state.selectMode;
+  document.body.classList.toggle('selecting', state.selectMode);
+  if (!state.selectMode) return;
+  const closeBtn = document.getElementById('selectCloseBtn');
+  const allBtn = document.getElementById('selectAllBtn');
+  const copyBtn = document.getElementById('selectCopyBtn');
+  const pinBtn = document.getElementById('selectPinBtn');
+  const delBtn = document.getElementById('selectDelBtn');
+  const countEl = document.getElementById('selectCount');
+  if (closeBtn && !closeBtn.dataset.ico) { setIcon(closeBtn, 'close', 20); closeBtn.dataset.ico = '1'; }
+  if (allBtn && !allBtn.dataset.ico) { setIcon(allBtn, 'selectAll', 20); allBtn.dataset.ico = '1'; }
+  if (copyBtn && !copyBtn.dataset.ico) { setIcon(copyBtn, 'copy', 19); copyBtn.dataset.ico = '1'; }
+  if (pinBtn && !pinBtn.dataset.ico) { setIcon(pinBtn, 'pin', 19); pinBtn.dataset.ico = '1'; }
+  if (delBtn && !delBtn.dataset.ico) { setIcon(delBtn, 'trash', 19); delBtn.dataset.ico = '1'; }
+  if (closeBtn) closeBtn.setAttribute('aria-label', t('cancelSelect'));
+  if (allBtn) {
+    const allSel = state.visibleIds.length > 0 && state.visibleIds.every(id => state.selectedIds.has(id));
+    allBtn.setAttribute('aria-label', t(allSel ? 'deselectAll' : 'selectAll'));
+    allBtn.classList.toggle('is-active', allSel);
+  }
+  if (copyBtn) copyBtn.setAttribute('aria-label', t('copy'));
+  if (pinBtn) pinBtn.setAttribute('aria-label', t('pin'));
+  if (delBtn) delBtn.setAttribute('aria-label', t('del'));
+  if (countEl) countEl.textContent = `${state.selectedIds.size} ${t('selectedCount')}`;
+}
+function exitSelect() {
+  state.selectMode = false;
+  state.selectedIds.clear();
+  updateSelectBar();
+}
+function toggleSelect(id) {
+  if (!id) return;
+  if (state.selectedIds.has(id)) state.selectedIds.delete(id);
+  else state.selectedIds.add(id);
+  if (!state.selectedIds.size) exitSelect();
+  refresh();
+}
+function enterSelect(id) {
+  state.selectMode = true;
+  state.selectedIds.add(id);
+  navigator.vibrate?.(18);
+  refresh();
+}
+function bindLongPress() {
+  if (lpBound) return;
+  lpBound = true;
+  const bindList = (containerId, rowSelector, getId, onHold) => {
+    const host = document.getElementById(containerId);
+    if (!host) return;
+    let lpTimer = null;
+    let startX = 0, startY = 0;
+    let fired = false;
+    const cancel = () => { clearTimeout(lpTimer); lpTimer = null; };
+    host.addEventListener('pointerdown', e => {
+      if (e.button && e.button !== 0) return;
+      if (e.target.closest('.card-more-btn, .nb-row-more')) return;
+      const row = e.target.closest(rowSelector);
+      if (!row) return;
+      const id = getId(row);
+      if (!id) return;
+      startX = e.clientX; startY = e.clientY; fired = false;
+      cancel();
+      lpTimer = setTimeout(() => {
+        fired = true;
+        onHold(id);
+      }, 450);
+    });
+    host.addEventListener('pointermove', e => {
+      if (!lpTimer) return;
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) cancel();
+    });
+    host.addEventListener('pointerup', cancel);
+    host.addEventListener('pointercancel', cancel);
+    host.addEventListener('click', e => {
+      if (fired) { e.preventDefault(); e.stopPropagation(); fired = false; }
+    }, true);
+  };
+  bindList('timeline', '.entry[data-entry]', el => el.dataset.entry, id => {
+    if (!state.selectMode && !state.openId) enterSelect(id);
+  });
+  bindList('notebooksView', '.nb-row[data-nb-row]', el => el.dataset.nbRow, id => {
+    if (!state.nbSelectMode) {
+      state.nbSelectMode = true;
+      state.nbSelectedIds.add(id);
+      navigator.vibrate?.(18);
+      notebooksSheet();
+    }
+  });
+}
 
 export const actions = {
   async add() {
@@ -553,5 +756,105 @@ export const actions = {
   },
   top() { closeDrawer(); shut(); scrollTo(0, 0); },
   bottom() { closeDrawer(); shut(); scrollTo(0, document.documentElement.scrollHeight); },
-  order() { requestFlip(); prefs.set('order', order() === 'new' ? 'old' : 'new'); closeDrawer(); refresh(); }
+  order() { requestFlip(); prefs.set('order', order() === 'new' ? 'old' : 'new'); closeDrawer(); refresh(); },
+  async copyEntry(id) {
+    const eid = targetId(id);
+    const entry = find(eid);
+    if (!entry) return;
+    closePopover();
+    const { plain, html } = entryToClipboard(entry);
+    const ok = await copyRich(plain, html);
+    showToast(t(ok ? 'noteCopied' : 'copyFail'));
+  },
+  async copyBlock(blockId) {
+    const entry = find(state.openId);
+    if (!entry) return;
+    const block = (entry.blocks || []).find(b => b.id === blockId);
+    if (!block) return;
+    const plain = blockToPlain(block);
+    const html = blockToHtml(block);
+    const ok = await copyRich(plain, html);
+    showToast(t(ok ? 'partCopied' : 'copyFail'));
+  },
+  toggleSelect,
+  exitSelect() { exitSelect(); refresh(); },
+  selectAllVisible() {
+    const allSel = state.visibleIds.length > 0 && state.visibleIds.every(id => state.selectedIds.has(id));
+    if (allSel) state.selectedIds.clear();
+    else for (const id of state.visibleIds) state.selectedIds.add(id);
+    if (!state.selectedIds.size) state.selectMode = false;
+    refresh();
+  },
+  async copySelected() {
+    const items = [...state.selectedIds].map(find).filter(Boolean);
+    if (!items.length) return;
+    const mapped = items.map(entryToClipboard);
+    const plain = mapped.map(m => m.plain).filter(Boolean).join('\n\n──────────\n\n');
+    const html = mapped.map(m => m.html).filter(Boolean).join('<hr>');
+    const ok = await copyRich(plain, html);
+    showToast(ok ? `${items.length} ${t('copiedCount')}` : t('copyFail'));
+    if (ok) { exitSelect(); refresh(); }
+  },
+  async pinSelected() {
+    const items = [...state.selectedIds].map(find).filter(e => e && !locked(e.pageId));
+    if (!items.length) return;
+    const shouldPin = items.some(e => !e.pinned);
+    for (const e of items) {
+      e.pinned = shouldPin;
+      e.updatedAt = Date.now();
+      await write(() => repository.save(e));
+    }
+    exitSelect();
+    refresh();
+  },
+  async deleteSelected() {
+    const items = [...state.selectedIds].map(find).filter(e => e && !locked(e.pageId));
+    if (!items.length) return;
+    if (!await vmConfirm(t('confirmDelMulti'), { danger: true, confirmLabel: t('del') })) return;
+    for (const e of items) {
+      e.deletedAt = Date.now();
+      await write(() => repository.save(e));
+    }
+    exitSelect();
+    refresh();
+  },
+  nbToggleSelect(id) {
+    if (state.nbSelectedIds.has(id)) state.nbSelectedIds.delete(id);
+    else state.nbSelectedIds.add(id);
+    if (!state.nbSelectedIds.size) state.nbSelectMode = false;
+    notebooksSheet();
+  },
+  nbExitSelect() { state.nbSelectMode = false; state.nbSelectedIds.clear(); notebooksSheet(); },
+  nbSelectAll() {
+    const ids = pages().map(p => p.id);
+    const allSel = ids.length > 0 && ids.every(id => state.nbSelectedIds.has(id));
+    if (allSel) state.nbSelectedIds.clear();
+    else for (const id of ids) state.nbSelectedIds.add(id);
+    if (!state.nbSelectedIds.size) state.nbSelectMode = false;
+    notebooksSheet();
+  },
+  async nbLockSelected() {
+    const targets = [...state.nbSelectedIds].map(page).filter(Boolean);
+    if (!targets.length) return;
+    const shouldLock = targets.some(p => !p.locked);
+    for (const p of targets) await savePage({ ...p, locked: shouldLock });
+    state.nbSelectMode = false; state.nbSelectedIds.clear();
+    showToast(t(shouldLock ? 'lockedMany' : 'unlockedMany'));
+    refresh(); notebooksSheet();
+  },
+  async nbDeleteSelected() {
+    const targets = [...state.nbSelectedIds].filter(id => id !== CONFIG.defaultPage).map(page).filter(Boolean);
+    if (!targets.length) return;
+    if (!await vmConfirm(t('confirmDelNbMulti'), { danger: true, confirmLabel: t('delPage') })) return;
+    for (const p of targets) {
+      for (const e of alive().filter(x => x.pageId === p.id)) {
+        e.deletedAt = Date.now();
+        await repository.save(e);
+      }
+      await removePage(p.id);
+      if (currentId() === p.id) setCurrent(CONFIG.defaultPage);
+    }
+    state.nbSelectMode = false; state.nbSelectedIds.clear();
+    refresh(); notebooksSheet();
+  }
 };

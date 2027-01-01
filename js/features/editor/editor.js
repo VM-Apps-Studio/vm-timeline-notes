@@ -12,15 +12,30 @@ export function richBox(block, onChange) {
     className: 'rich',
     contentEditable: 'true',
     role: 'textbox',
+    inputmode: 'text',
+    autocorrect: 'on',
+    autocapitalize: 'sentences',
+    spellcheck: 'true',
     'aria-multiline': 'true',
     'aria-label': t('body'),
     'data-placeholder': t('body')
   });
   if (block?.html !== undefined) box.innerHTML = sanitize(block.html).html;
   else box.innerText = block?.text || ''; // चरण 1 का सादा text
-  box.oninput = () => {
-    box.querySelectorAll('li.done').forEach(li => { if (!li.textContent) li.classList.remove('done'); });
+  let isComposing = false;
+  const commit = () => {
+    const doneItems = box.querySelectorAll('li.done');
+    for (const li of doneItems) { if (!li.textContent) li.classList.remove('done'); }
     onChange(sanitize(box.innerHTML));
+  };
+  box.addEventListener('compositionstart', () => { isComposing = true; });
+  box.addEventListener('compositionend', () => {
+    isComposing = false;
+    commit();
+  });
+  box.oninput = () => {
+    if (isComposing) return;
+    commit();
   };
   box.onpaste = e => {
     e.preventDefault();

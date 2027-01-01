@@ -143,3 +143,29 @@ Object.assign(STRINGS.en, {
   uptoShort: 'Up to', dayShort: 'Day', monthShort: 'Month', rangeShort: 'Range',
   resultOne: 'entry found'
 });
+
+Object.assign(STRINGS.hi, {
+  copy: 'Copy करें', copyAll: 'पूरा नोट copy करें', copyPart: 'यह हिस्सा copy करें',
+  noteCopied: 'पूरा नोट copy हो गया', partCopied: 'हिस्सा copy हो गया',
+  copiedCount: 'नोट copy हो गए', copyFail: 'Copy नहीं हो सका',
+  selectedCount: 'चुने गए', selectAll: 'सभी चुनें', deselectAll: 'सभी हटाएँ',
+  cancelSelect: 'चयन रद्द करें',
+  confirmDelMulti: 'चुनी हुई कड़ियाँ Trash में जाएँगी। जारी रखें?',
+  confirmDelNbMulti: 'चुनी हुई नोटबुक हटेंगी और उनकी कड़ियाँ Trash में जाएँगी (मुख्य नोटबुक सुरक्षित रहेगी)। जारी रखें?',
+  lockedMany: 'Lock की गईं', unlockedMany: 'Unlock की गईं',
+  partLabel: 'हिस्सा'
+});
+Object.assign(STRINGS.en, {
+  copy: 'Copy', copyAll: 'Copy whole note', copyPart: 'Copy this part',
+  noteCopied: 'Note copied', partCopied: 'Part copied',
+  copiedCount: 'notes copied', copyFail: 'Could not copy',
+  selectedCount: 'selected', selectAll: 'Select all', deselectAll: 'Deselect all',
+  cancelSelect: 'Cancel selection',
+  confirmDelMulti: 'Selected entries will move to Trash. Continue?',
+  confirmDelNbMulti: 'Selected notebooks will be removed and their entries moved to Trash (main notebook stays safe). Continue?',
+  lockedMany: 'Locked', unlockedMany: 'Unlocked',
+  partLabel: 'Part'
+});
+
+Object.assign(STRINGS.hi, { allShort: 'All' });
+Object.assign(STRINGS.en, { allShort: 'All' });

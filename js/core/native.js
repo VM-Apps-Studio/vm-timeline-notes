@@ -31,6 +31,11 @@ export function bindBackButton() {
     if (isPopoverOpen()) { closePopover(); return; }
     if (closeTopModal()) return;
     if (isDrawerOpen()) { closeDrawer(); return; }
+    const selBar = document.getElementById('selectBar');
+    if (selBar && !selBar.hidden) {
+      document.getElementById('selectCloseBtn')?.click();
+      return;
+    }
     const flt = document.getElementById('filters');
     if (flt && !flt.hidden) {
       flt.hidden = true;

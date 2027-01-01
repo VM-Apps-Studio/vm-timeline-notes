@@ -26,6 +26,16 @@
     <button data-action="closeSearch" id="searchCloseBtn" class="bar-icon-btn" aria-label="Close"></button>
   </div>
 </header>
+<div id="selectBar" class="vm-select-bar" hidden>
+  <button type="button" data-action="exitSelect" id="selectCloseBtn" class="bar-icon-btn" aria-label="Cancel"></button>
+  <span id="selectCount" class="vm-select-count">0</span>
+  <div class="vm-select-actions">
+    <button type="button" data-action="selectAllVisible" id="selectAllBtn" class="bar-icon-btn" aria-label="Select all"></button>
+    <button type="button" data-action="copySelected" id="selectCopyBtn" class="bar-icon-btn" aria-label="Copy"></button>
+    <button type="button" data-action="pinSelected" id="selectPinBtn" class="bar-icon-btn" aria-label="Pin"></button>
+    <button type="button" data-action="deleteSelected" id="selectDelBtn" class="bar-icon-btn" aria-label="Delete"></button>
+  </div>
+</div>
 <div id="filterBackdrop" class="vm-filter-backdrop" hidden></div>
 <div id="filters" class="vm-filter-card" hidden>
   <div class="vm-seg" id="modeSeg" role="tablist">
@@ -48,6 +58,24 @@
     <button type="button" class="vm-fc-dot c5" data-color="5" aria-label="Color 5"></button>
   </div>
   <select id="color" hidden><option value=""></option><option value="1">●</option><option value="2">●</option><option value="3">●</option><option value="4">●</option><option value="5">●</option></select>
+  <div class="vm-filter-sliders" id="rangeSliders" hidden>
+    <div class="vm-slider-row" id="wordSliderRow" hidden>
+      <div class="vm-slider-head">
+        <span class="vm-slider-key" id="wordSliderKey">w</span>
+        <span class="vm-slider-val" id="wordSliderVal">All</span>
+      </div>
+      <input id="minWordsRange" class="vm-range" type="range" min="0" max="100" value="0" step="1" aria-label="Minimum words">
+      <div class="vm-slider-bounds"><span id="wordMinLbl">1</span><span id="wordMaxLbl">0</span></div>
+    </div>
+    <div class="vm-slider-row" id="secSliderRow" hidden>
+      <div class="vm-slider-head">
+        <span class="vm-slider-key" id="secSliderKey">§</span>
+        <span class="vm-slider-val" id="secSliderVal">All</span>
+      </div>
+      <input id="minSecRange" class="vm-range" type="range" min="1" max="2" value="1" step="1" aria-label="Minimum sections">
+      <div class="vm-slider-bounds"><span>§1</span><span id="secMaxLbl">§2</span></div>
+    </div>
+  </div>
   <div class="vm-filter-foot">
     <div class="vm-filter-foot-left">
       <label class="vm-toggle-pill"><input id="all" type="checkbox"><span id="allLabel"></span></label>

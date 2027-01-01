@@ -2,7 +2,7 @@ import { CONFIG } from '../../config.js';
 import { el } from '../../core/dom.js';
 import { vmButton, vmInput } from '../../core/ui/components.js';
 import { setIcon } from '../../core/ui/icons.js';
-import { headingOf, formatParts, createBlock, sameDay } from '../../domain/entry.js';
+import { headingOf, formatParts, createBlock, sameDay, formatStats } from '../../domain/entry.js';
 import { t } from '../../i18n/index.js';
 import { highlight } from '../search/highlight.js';
 import { page } from '../organize/store.js';
@@ -109,6 +109,9 @@ function renderFocusEditor(entry, onEdit, outIds, search) {
   });
   setIcon(pinBtn, entry.pinned ? 'pinFilled' : 'pin', 19);
 
+  const copyAllBtn = vmButton('', 'copyEntry', entry.id, { variant: 'icon', ariaLabel: t('copyAll') });
+  setIcon(copyAllBtn, 'copy', 19);
+
   const shareBtn = vmButton('', 'share', entry.id, { variant: 'icon', ariaLabel: t('share') });
   setIcon(shareBtn, 'share', 19);
 
@@ -118,10 +121,11 @@ function renderFocusEditor(entry, onEdit, outIds, search) {
   const topBar = el('header', { className: 'focus-bar' },
     backBtn,
     el('div', { className: 'focus-meta' },
-      el('span', { className: 'focus-date', textContent: metaText }),
+      el('span', { className: 'focus-date', textContent: [metaText, formatStats(entry)].filter(Boolean).join(' · ') }),
       statusNode
     ),
     el('div', { className: 'focus-bar-actions' },
+      copyAllBtn,
       readOnly ? null : pinBtn,
       shareBtn,
       readOnly ? null : moreBtn
@@ -141,8 +145,17 @@ function renderFocusEditor(entry, onEdit, outIds, search) {
   const last = entry.blocks.at(-1);
   // पुराने दिन की कड़ी: नीचे "आज" का खाली हिस्सा, लिखने पर ही बनेगा
   const draft = last.text.trim() && !sameDay(last.createdAt, Date.now());
+  const partHead = (text, blockId) => {
+    const copyBtn = blockId
+      ? vmButton('', 'copyBlock', blockId, { variant: 'icon', className: 'focus-part-copy', ariaLabel: t('copyPart') })
+      : null;
+    if (copyBtn) setIcon(copyBtn, 'copy', 15);
+    return el('div', { className: 'focus-part-head' }, stamp(text), copyBtn);
+  };
+  const showPartHeads = entry.blocks.length > 1 || draft;
   const sections = [...entry.blocks, ...(draft ? [null] : [])].flatMap(block => {
-    const label = entry.blocks.length > 1 || draft ? stamp(block ? stampText(block.createdAt) : t('today')) : null;
+    const labelText = block ? stampText(block.createdAt) : t('today');
+    const label = showPartHeads ? partHead(labelText, block?.id || '') : null;
     let current = block;
     const box = richBox(current, content => update(e => {
       if (!current) e.blocks.push(current = createBlock());
@@ -150,7 +163,7 @@ function renderFocusEditor(entry, onEdit, outIds, search) {
     }));
     if (block && outIds?.has(block.id)) {
       box.classList.add('out');
-      return [stamp(`${stampText(block.createdAt)} · ${t('outside')}`), box];
+      return [partHead(`${stampText(block.createdAt)} · ${t('outside')}`, block.id), box];
     }
     if (readOnly) box.contentEditable = 'false';
     return [label, box];
@@ -186,22 +199,34 @@ function renderFocusEditor(entry, onEdit, outIds, search) {
   }
 }
 
-function card({ entry, count }) {
+function card({ entry, count }, selectMode = false, isSelected = false) {
   const { date, time } = formatParts(entry.createdAt);
+  const selCheck = selectMode
+    ? el('span', { className: `vm-sel-check${isSelected ? ' is-checked' : ''}`, 'aria-hidden': 'true' })
+    : null;
+  if (selCheck && isSelected) setIcon(selCheck, 'check', 16);
   const title = el('span', { className: 'title', textContent: headingOf(entry) || t('untitled') });
-  const head = el('button', { className: 'head', 'data-action': 'toggle', 'data-id': entry.id, 'aria-expanded': 'false' },
+  const head = el('button', {
+    className: 'head',
+    'data-action': selectMode ? 'toggleSelect' : 'toggle',
+    'data-id': entry.id,
+    'aria-expanded': selectMode ? undefined : 'false',
+    'aria-pressed': selectMode ? String(isSelected) : undefined
+  },
     title, el('span', { className: 'when', textContent: [`${date}, ${time}`, ...(entry.tags || []).map(x => '#' + x),
       isSearching() && query.all ? page(entry.pageId)?.name : ''].filter(Boolean).join('  ') }),
     count === null || count === undefined ? null : el('span', { className: 'count', textContent: String(count), 'aria-label': `${count} ${t('matches')}` }));
+  const statsText = formatStats(entry);
+  const statsEl = statsText ? el('span', { className: 'vm-note-stats', textContent: statsText }) : null;
 
-  const moreBtn = vmButton('', 'noteMenu', entry.id, {
+  const moreBtn = selectMode ? null : vmButton('', 'noteMenu', entry.id, {
     variant: 'icon',
     className: 'card-more-btn',
     ariaLabel: t('more')
   });
-  setIcon(moreBtn, 'moreH', 18);
+  if (moreBtn) setIcon(moreBtn, 'moreH', 18);
 
-  const cardEl = el('div', { className: 'card card-row' }, head, moreBtn);
+  const cardEl = el('div', { className: `card card-row${selectMode ? ' is-select-mode' : ''}${isSelected ? ' is-selected' : ''}` }, selCheck, head, statsEl, moreBtn);
   applyNoteTint(cardEl, entry);
 
   return el('article', { className: `entry c${entry.color || 0}`, 'data-entry': entry.id, 'data-date': date }, cardEl);
@@ -227,7 +252,7 @@ export function render(rows, state, onEdit, search) {
     if (key) nodes.push(vmButton(`${hidden ? '▸' : '▾'} ${key} (${groups.get(key).length})`, 'month', key, {
       variant: 'plain', className: 'month', ariaExpanded: !hidden
     }));
-    if (!hidden) nodes.push(...groups.get(key).map(row => card(row)));
+    if (!hidden) nodes.push(...groups.get(key).map(row => card(row, Boolean(state.selectMode), Boolean(state.selectedIds?.has(row.entry.id)))));
   }
   if (!rows.length) nodes.push(el('p', { className: 'empty', textContent: t(search ? 'noMatch' : 'empty') }));
   const doFlip = flipPending && !prefersReducedMotion();

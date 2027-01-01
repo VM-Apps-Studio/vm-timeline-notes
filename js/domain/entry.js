@@ -46,3 +46,26 @@ export function pruneBlocks(entry) {
   const kept = entry.blocks.filter(b => b.text.trim());
   entry.blocks = kept.length ? kept : entry.blocks.slice(0, 1);
 }
+
+export function countWords(entry) {
+  let total = 0;
+  for (const b of entry?.blocks || []) {
+    const txt = (b?.text || '').trim();
+    if (!txt) continue;
+    total += txt.split(/\s+/).length;
+  }
+  return total;
+}
+export function sectionCount(entry) {
+  let n = 0;
+  for (const b of entry?.blocks || []) {
+    if ((b?.text || '').trim()) n++;
+  }
+  return n;
+}
+export function formatStats(entry) {
+  const words = typeof entry?.wordCount === 'number' ? entry.wordCount : countWords(entry);
+  if (!words) return '';
+  const sections = sectionCount(entry);
+  return sections > 1 ? `${words}w · §${sections}` : `${words}w`;
+}
