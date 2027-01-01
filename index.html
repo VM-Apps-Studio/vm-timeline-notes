@@ -58,28 +58,20 @@
     <button type="button" class="vm-fc-dot c5" data-color="5" aria-label="Color 5"></button>
   </div>
   <select id="color" hidden><option value=""></option><option value="1">●</option><option value="2">●</option><option value="3">●</option><option value="4">●</option><option value="5">●</option></select>
-  <div class="vm-filter-sliders" id="rangeSliders" hidden>
-    <div class="vm-slider-row" id="wordSliderRow" hidden>
-      <div class="vm-slider-head">
-        <span class="vm-slider-key" id="wordSliderKey">w</span>
-        <span class="vm-slider-val" id="wordSliderVal">All</span>
+  <div class="vm-wheel-picker" id="rangeWheels" hidden>
+    <div class="vm-wheel-group" id="wordWheelGroup" hidden>
+      <div class="vm-wheel-label">w</div>
+      <div class="vm-wheel-frame">
+        <div class="vm-wheel-band" aria-hidden="true"></div>
+        <div class="vm-wheel-col" id="wordWheel" role="listbox" aria-label="Minimum words"></div>
       </div>
-      <div class="vm-range-wrap">
-        <span class="vm-slider-bubble" id="wordBubble" hidden></span>
-        <input id="minWordsRange" class="vm-range" type="range" min="0" max="100" value="0" step="1" aria-label="Minimum words">
-      </div>
-      <div class="vm-slider-bounds"><span id="wordMinLbl">1</span><span id="wordMaxLbl">0</span></div>
     </div>
-    <div class="vm-slider-row" id="secSliderRow" hidden>
-      <div class="vm-slider-head">
-        <span class="vm-slider-key" id="secSliderKey">§</span>
-        <span class="vm-slider-val" id="secSliderVal">All</span>
+    <div class="vm-wheel-group" id="secWheelGroup" hidden>
+      <div class="vm-wheel-label">§</div>
+      <div class="vm-wheel-frame">
+        <div class="vm-wheel-band" aria-hidden="true"></div>
+        <div class="vm-wheel-col" id="secWheel" role="listbox" aria-label="Minimum sections"></div>
       </div>
-      <div class="vm-range-wrap">
-        <span class="vm-slider-bubble" id="secBubble" hidden></span>
-        <input id="minSecRange" class="vm-range" type="range" min="1" max="2" value="1" step="1" aria-label="Minimum sections">
-      </div>
-      <div class="vm-slider-bounds"><span>§1</span><span id="secMaxLbl">§2</span></div>
     </div>
   </div>
   <div class="vm-filter-foot">

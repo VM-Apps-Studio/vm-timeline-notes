@@ -41,15 +41,18 @@ function sortList(list) {
 export function refresh() {
   const searching = isSearching();
   const scopeList = query.all ? alive() : onPage();
-  let maxWords = 0;
-  let maxSections = 1;
+  const wordSet = new Set();
+  const secSet = new Set();
   for (const e of scopeList) {
     const wc = typeof e.wordCount === 'number' ? e.wordCount : countWords(e);
-    if (wc > maxWords) maxWords = wc;
+    if (wc > 0) wordSet.add(wc);
     const sc = sectionCount(e);
-    if (sc > maxSections) maxSections = sc;
+    if (sc > 0) secSet.add(sc);
   }
-  syncDynamicSliders({ maxWords, maxSections });
+  const uniqueWords = [...wordSet].sort((a, b) => a - b);
+  const uniqueSections = [...secSet].sort((a, b) => a - b);
+  syncDynamicSliders({ uniqueWords, uniqueSections });
+  syncBarHeight();
   const list = sortList(scopeList);
   let rows = searching ? searchEntries(list, query, state.openId) : list.map(entry => ({ entry }));
   if (query.minWords > 0 || query.minSections > 1) {
@@ -337,7 +340,15 @@ function notebooksSheet() {
       return;
     }
     listWrap.replaceChildren(...matched.map(p => {
-      const list = alive().filter(e => e.pageId === p.id).map(e => e.createdAt);
+      const nbNotes = alive().filter(e => e.pageId === p.id);
+      const list = nbNotes.map(e => e.createdAt);
+      let totalW = 0, totalS = 0;
+      for (const e of nbNotes) {
+        totalW += typeof e.wordCount === 'number' ? e.wordCount : countWords(e);
+        totalS += sectionCount(e);
+      }
+      const fmtK = n => (n >= 1000 ? `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1).replace(/\.0$/, '')}k` : String(n));
+      const statStr = totalW > 0 ? `${fmtK(totalW)}w · §${totalS}` : '';
       const span = list.length ? `${formatParts(Math.min(...list)).date} – ${formatParts(Math.max(...list)).date}` : t('empty');
       const nbIcon = el('span', { className: 'nb-row-ico' });
       setIcon(nbIcon, p.locked ? 'lock' : 'notebook', 19);
@@ -357,7 +368,7 @@ function notebooksSheet() {
         nbCheck || nbIcon,
         el('span', { className: 'nb-row-copy' },
           el('strong', { className: 'nb-row-name', textContent: p.name }),
-          el('small', { className: 'nb-row-meta', textContent: `${list.length} · ${span}` })
+          el('small', { className: 'nb-row-meta', textContent: [String(list.length), statStr, span].filter(Boolean).join(' · ') })
         )
       );
 
@@ -384,6 +395,7 @@ function notebooksSheet() {
   renderList();
 
   host.replaceChildren(topBar, el('div', { className: 'nb-body' }, searchWrap, listWrap));
+  syncBarHeight();
   host.hidden = false;
   document.body.classList.add('nb-open');
 }

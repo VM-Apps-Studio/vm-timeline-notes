@@ -9,10 +9,12 @@ export const isSearching = () => Boolean(
 );
 const $ = id => document.getElementById(id);
 
+const ITEM_H = 34;
 let notifyChange = () => {};
-let scopeMaxWords = 0;
-let scopeMaxSections = 1;
-let rafId = 0;
+let wordValues = [0];
+let secValues = [1];
+let lastWordKey = '';
+let lastSecKey = '';
 
 export function formatCompact(n) {
   if (n >= 1000) {
@@ -22,81 +24,81 @@ export function formatCompact(n) {
   return String(Math.round(n));
 }
 
-// Dynamic slider scale: exact 1:1 when maxWords <= 20, gentle quadratic curve above that
-function sliderToWords(pos, maxW) {
-  const p = Number(pos) || 0;
-  if (p <= 0 || maxW <= 0) return 0;
-  if (maxW <= 20) return Math.min(maxW, Math.round(p));
-  if (maxW <= 100) return Math.max(1, Math.round((p / 100) * maxW));
-  const val = Math.round(((p / 100) ** 2) * maxW);
-  if (val >= 1000) return Math.min(maxW, Math.round(val / 50) * 50);
-  if (val >= 100) return Math.min(maxW, Math.round(val / 10) * 10);
-  return Math.max(1, val);
-}
-function wordsToSlider(words, maxW) {
-  if (!words || maxW <= 0) return 0;
-  const clamped = Math.min(words, maxW);
-  if (maxW <= 20) return Math.round(clamped);
-  if (maxW <= 100) return Math.round((clamped / maxW) * 100);
-  return Math.min(100, Math.round(Math.sqrt(clamped / maxW) * 100));
-}
-function showBubble(rangeEl, bubbleEl, text) {
-  if (!rangeEl || !bubbleEl) return;
-  const min = Number(rangeEl.min) || 0;
-  const max = Number(rangeEl.max) || 100;
-  const val = Number(rangeEl.value) || 0;
-  const pct = max > min ? (val - min) / (max - min) : 0;
-  const clamped = Math.min(92, Math.max(8, pct * 100));
-  bubbleEl.textContent = text;
-  bubbleEl.style.left = `${clamped}%`;
-  bubbleEl.hidden = false;
-}
-function hideBubble(bubbleEl) {
-  if (bubbleEl) bubbleEl.hidden = true;
+function buildWheel(colEl, values, selectedVal, formatLabel, onPick) {
+  if (!colEl) return;
+  const items = values.map((val, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `vm-wheel-item${val === selectedVal ? ' is-selected' : ''}`;
+    btn.dataset.val = String(val);
+    btn.dataset.idx = String(idx);
+    btn.setAttribute('role', 'option');
+    btn.setAttribute('aria-selected', String(val === selectedVal));
+    btn.textContent = formatLabel(val);
+    btn.onclick = () => {
+      colEl.scrollTo({ top: idx * ITEM_H, behavior: 'smooth' });
+      onPick(val);
+    };
+    return btn;
+  });
+  colEl.replaceChildren(...items);
+  const activeIdx = Math.max(0, values.indexOf(selectedVal));
+  requestAnimationFrame(() => { colEl.scrollTop = activeIdx * ITEM_H; });
 }
 
-export function syncDynamicSliders({ maxWords = 0, maxSections = 1 } = {}) {
-  scopeMaxWords = Math.max(0, maxWords);
-  scopeMaxSections = Math.max(1, maxSections);
+function markWheelSelected(colEl, selectedVal) {
+  if (!colEl) return;
+  for (const btn of colEl.querySelectorAll('.vm-wheel-item')) {
+    const hit = Number(btn.dataset.val) === selectedVal;
+    btn.classList.toggle('is-selected', hit);
+    btn.setAttribute('aria-selected', String(hit));
+  }
+}
 
-  if (query.minWords > scopeMaxWords) query.minWords = scopeMaxWords;
-  if (query.minSections > scopeMaxSections) query.minSections = scopeMaxSections;
+export function syncDynamicSliders({ uniqueWords = [], uniqueSections = [] } = {}) {
+  const nextWords = [0, ...uniqueWords.filter(n => n > 0)];
+  const nextSecs = [1, ...uniqueSections.filter(n => n > 1)];
+  const showW = nextWords.length > 1;
+  const showS = nextSecs.length > 1;
 
-  const wrap = $('rangeSliders');
-  const wRow = $('wordSliderRow');
-  const sRow = $('secSliderRow');
-  const showW = scopeMaxWords > 0;
-  const showS = scopeMaxSections > 1;
+  if (query.minWords > 0 && !nextWords.includes(query.minWords)) query.minWords = 0;
+  if (query.minSections > 1 && !nextSecs.includes(query.minSections)) query.minSections = 1;
+
+  const wrap = $('rangeWheels');
+  const wGroup = $('wordWheelGroup');
+  const sGroup = $('secWheelGroup');
   if (wrap) wrap.hidden = !showW && !showS;
+  if (wGroup) wGroup.hidden = !showW;
+  if (sGroup) sGroup.hidden = !showS;
 
-  if (wRow) {
-    wRow.hidden = !showW;
-    if (showW) {
-      const range = $('minWordsRange');
-      const valEl = $('wordSliderVal');
-      const maxLbl = $('wordMaxLbl');
-      if (range) {
-        range.max = scopeMaxWords <= 20 ? String(scopeMaxWords) : '100';
-        range.value = String(wordsToSlider(query.minWords, scopeMaxWords));
-      }
-      if (valEl) valEl.textContent = query.minWords > 0 ? `≥ ${formatCompact(query.minWords)}w` : t('allShort');
-      if (maxLbl) maxLbl.textContent = `${formatCompact(scopeMaxWords)}w`;
-    }
+  const wKey = nextWords.join(',');
+  if (showW && wKey !== lastWordKey) {
+    lastWordKey = wKey;
+    wordValues = nextWords;
+    buildWheel($('wordWheel'), wordValues, query.minWords,
+      v => (v === 0 ? t('allShort') : `${formatCompact(v)}w`),
+      v => {
+        if (query.minWords === v) return;
+        markWheelSelected($('wordWheel'), v);
+        notifyChange({ minWords: v });
+      });
+  } else if (showW) {
+    markWheelSelected($('wordWheel'), query.minWords);
   }
 
-  if (sRow) {
-    sRow.hidden = !showS;
-    if (showS) {
-      const range = $('minSecRange');
-      const valEl = $('secSliderVal');
-      const maxLbl = $('secMaxLbl');
-      if (range) {
-        range.max = String(scopeMaxSections);
-        range.value = String(query.minSections);
-      }
-      if (valEl) valEl.textContent = query.minSections > 1 ? `≥ §${query.minSections}` : t('allShort');
-      if (maxLbl) maxLbl.textContent = `§${scopeMaxSections}`;
-    }
+  const sKey = nextSecs.join(',');
+  if (showS && sKey !== lastSecKey) {
+    lastSecKey = sKey;
+    secValues = nextSecs;
+    buildWheel($('secWheel'), secValues, query.minSections,
+      v => (v <= 1 ? t('allShort') : `§${v}`),
+      v => {
+        if (query.minSections === v) return;
+        markWheelSelected($('secWheel'), v);
+        notifyChange({ minSections: v });
+      });
+  } else if (showS) {
+    markWheelSelected($('secWheel'), query.minSections);
   }
 }
 
@@ -119,6 +121,13 @@ export function openFilters() {
   const bd = $('filterBackdrop');
   if (bd) bd.hidden = false;
   $('filterBtn')?.setAttribute('aria-expanded', 'true');
+  // Snap active wheels cleanly when opened
+  requestAnimationFrame(() => {
+    const wCol = $('wordWheel');
+    const sCol = $('secWheel');
+    if (wCol) wCol.scrollTop = Math.max(0, wordValues.indexOf(query.minWords)) * ITEM_H;
+    if (sCol) sCol.scrollTop = Math.max(0, secValues.indexOf(query.minSections)) * ITEM_H;
+  });
 }
 
 export function closeFilters() {
@@ -169,7 +178,6 @@ export function labelPanel() {
   $('color').options[0].textContent = t('anyColor');
   $('allLabel').textContent = t('allPages');
   $('hint').textContent = t('hint');
-  syncDynamicSliders({ maxWords: scopeMaxWords, maxSections: scopeMaxSections });
   syncVisuals();
 }
 
@@ -178,6 +186,23 @@ export function clearQueryText() {
   if (input) input.value = '';
   if (query.q !== '') notifyChange({ q: '' });
   else syncVisuals();
+}
+
+function bindWheelScroll(colEl, getValues, getCurrent, applyVal) {
+  if (!colEl) return;
+  let timer = 0;
+  colEl.addEventListener('scroll', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const vals = getValues();
+      const idx = Math.max(0, Math.min(vals.length - 1, Math.round(colEl.scrollTop / ITEM_H)));
+      const next = vals[idx];
+      if (next !== undefined && next !== getCurrent()) {
+        markWheelSelected(colEl, next);
+        applyVal(next);
+      }
+    }, 90);
+  }, { passive: true });
 }
 
 export function bindPanel(onChange) {
@@ -190,47 +215,13 @@ export function bindPanel(onChange) {
     labelPanel();
     Promise.resolve(onChange()).then(() => { if (was && !isSearching()) scrollTo(0, position); });
   };
-  const scheduleRange = patch => {
-    Object.assign(query, patch);
-    syncVisuals();
-    if (rafId) cancelAnimationFrame(rafId);
-    rafId = requestAnimationFrame(() => {
-      rafId = 0;
-      onChange();
-    });
-  };
   notifyChange = change;
 
   $('all').onchange = e => change({ all: e.target.checked });
   for (const key of ['q', 'mode', 'from', 'to', 'color']) $(key).oninput = e => change({ [key]: e.target.value });
 
-  const wRange = $('minWordsRange');
-  const wBubble = $('wordBubble');
-  wRange?.addEventListener('input', e => {
-    const val = sliderToWords(e.target.value, scopeMaxWords);
-    const label = val > 0 ? `≥ ${formatCompact(val)}w` : t('allShort');
-    const valEl = $('wordSliderVal');
-    if (valEl) valEl.textContent = label;
-    showBubble(wRange, wBubble, label);
-    scheduleRange({ minWords: val });
-  });
-  for (const ev of ['pointerup', 'pointercancel', 'change', 'blur']) {
-    wRange?.addEventListener(ev, () => setTimeout(() => hideBubble(wBubble), 320));
-  }
-
-  const sRange = $('minSecRange');
-  const sBubble = $('secBubble');
-  sRange?.addEventListener('input', e => {
-    const val = Math.max(1, Number(e.target.value) || 1);
-    const label = val > 1 ? `≥ §${val}` : t('allShort');
-    const valEl = $('secSliderVal');
-    if (valEl) valEl.textContent = label;
-    showBubble(sRange, sBubble, label);
-    scheduleRange({ minSections: val });
-  });
-  for (const ev of ['pointerup', 'pointercancel', 'change', 'blur']) {
-    sRange?.addEventListener(ev, () => setTimeout(() => hideBubble(sBubble), 320));
-  }
+  bindWheelScroll($('wordWheel'), () => wordValues, () => query.minWords, v => change({ minWords: v }));
+  bindWheelScroll($('secWheel'), () => secValues, () => query.minSections, v => change({ minSections: v }));
 
   $('modeSeg')?.addEventListener('click', e => {
     const btn = e.target.closest('[data-mode]');
@@ -255,8 +246,8 @@ export function bindPanel(onChange) {
     clear: () => {
       $('q').value = $('from').value = $('to').value = $('color').value = '';
       $('all').checked = false;
-      const wr = $('minWordsRange'); if (wr) wr.value = '0';
-      const sr = $('minSecRange'); if (sr) sr.value = '1';
+      const wCol = $('wordWheel'); if (wCol) wCol.scrollTop = 0;
+      const sCol = $('secWheel'); if (sCol) sCol.scrollTop = 0;
       closeFilters();
       change({ q: '', from: '', to: '', color: '', all: false, minWords: 0, minSections: 1 });
     }
