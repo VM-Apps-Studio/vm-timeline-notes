@@ -346,7 +346,7 @@ function notebooksSheet() {
       const nbCheck = state.nbSelectMode
         ? el('span', { className: `vm-sel-check${isNbSel ? ' is-checked' : ''}`, 'aria-hidden': 'true' })
         : null;
-      if (nbCheck && isNbSel) setIcon(nbCheck, 'check', 16);
+      if (nbCheck && isNbSel) setIcon(nbCheck, 'tick', 14);
 
       const mainBtn = el('button', {
         type: 'button',
@@ -508,9 +508,16 @@ async function copyRich(plain, html) {
 
 // --- Multi-Selection Bar & Long-Press ---
 let lpBound = false;
+function syncBarHeight() {
+  const top = document.getElementById('topBar');
+  if (!top) return;
+  const h = Math.round(top.getBoundingClientRect().height);
+  if (h > 0) document.documentElement.style.setProperty('--vm-bar-h', `${h}px`);
+}
 function updateSelectBar() {
   const bar = document.getElementById('selectBar');
   if (!bar) return;
+  if (state.selectMode) syncBarHeight();
   bar.hidden = !state.selectMode;
   document.body.classList.toggle('selecting', state.selectMode);
   if (!state.selectMode) return;
@@ -557,6 +564,7 @@ function enterSelect(id) {
 function bindLongPress() {
   if (lpBound) return;
   lpBound = true;
+  addEventListener('resize', () => { if (state.selectMode) syncBarHeight(); });
   const bindList = (containerId, rowSelector, getId, onHold) => {
     const host = document.getElementById(containerId);
     if (!host) return;

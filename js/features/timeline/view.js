@@ -204,7 +204,7 @@ function card({ entry, count }, selectMode = false, isSelected = false) {
   const selCheck = selectMode
     ? el('span', { className: `vm-sel-check${isSelected ? ' is-checked' : ''}`, 'aria-hidden': 'true' })
     : null;
-  if (selCheck && isSelected) setIcon(selCheck, 'check', 16);
+  if (selCheck && isSelected) setIcon(selCheck, 'tick', 14);
   const title = el('span', { className: 'title', textContent: headingOf(entry) || t('untitled') });
   const head = el('button', {
     className: 'head',

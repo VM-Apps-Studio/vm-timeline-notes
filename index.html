@@ -64,7 +64,10 @@
         <span class="vm-slider-key" id="wordSliderKey">w</span>
         <span class="vm-slider-val" id="wordSliderVal">All</span>
       </div>
-      <input id="minWordsRange" class="vm-range" type="range" min="0" max="100" value="0" step="1" aria-label="Minimum words">
+      <div class="vm-range-wrap">
+        <span class="vm-slider-bubble" id="wordBubble" hidden></span>
+        <input id="minWordsRange" class="vm-range" type="range" min="0" max="100" value="0" step="1" aria-label="Minimum words">
+      </div>
       <div class="vm-slider-bounds"><span id="wordMinLbl">1</span><span id="wordMaxLbl">0</span></div>
     </div>
     <div class="vm-slider-row" id="secSliderRow" hidden>
@@ -72,7 +75,10 @@
         <span class="vm-slider-key" id="secSliderKey">§</span>
         <span class="vm-slider-val" id="secSliderVal">All</span>
       </div>
-      <input id="minSecRange" class="vm-range" type="range" min="1" max="2" value="1" step="1" aria-label="Minimum sections">
+      <div class="vm-range-wrap">
+        <span class="vm-slider-bubble" id="secBubble" hidden></span>
+        <input id="minSecRange" class="vm-range" type="range" min="1" max="2" value="1" step="1" aria-label="Minimum sections">
+      </div>
       <div class="vm-slider-bounds"><span>§1</span><span id="secMaxLbl">§2</span></div>
     </div>
   </div>

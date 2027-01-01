@@ -22,10 +22,11 @@ export function formatCompact(n) {
   return String(Math.round(n));
 }
 
-// Smooth quadratic curve mapping slider 0..100 -> 0..maxWords so small & large notes glide evenly
+// Dynamic slider scale: exact 1:1 when maxWords <= 20, gentle quadratic curve above that
 function sliderToWords(pos, maxW) {
   const p = Number(pos) || 0;
   if (p <= 0 || maxW <= 0) return 0;
+  if (maxW <= 20) return Math.min(maxW, Math.round(p));
   if (maxW <= 100) return Math.max(1, Math.round((p / 100) * maxW));
   const val = Math.round(((p / 100) ** 2) * maxW);
   if (val >= 1000) return Math.min(maxW, Math.round(val / 50) * 50);
@@ -35,8 +36,23 @@ function sliderToWords(pos, maxW) {
 function wordsToSlider(words, maxW) {
   if (!words || maxW <= 0) return 0;
   const clamped = Math.min(words, maxW);
+  if (maxW <= 20) return Math.round(clamped);
   if (maxW <= 100) return Math.round((clamped / maxW) * 100);
   return Math.min(100, Math.round(Math.sqrt(clamped / maxW) * 100));
+}
+function showBubble(rangeEl, bubbleEl, text) {
+  if (!rangeEl || !bubbleEl) return;
+  const min = Number(rangeEl.min) || 0;
+  const max = Number(rangeEl.max) || 100;
+  const val = Number(rangeEl.value) || 0;
+  const pct = max > min ? (val - min) / (max - min) : 0;
+  const clamped = Math.min(92, Math.max(8, pct * 100));
+  bubbleEl.textContent = text;
+  bubbleEl.style.left = `${clamped}%`;
+  bubbleEl.hidden = false;
+}
+function hideBubble(bubbleEl) {
+  if (bubbleEl) bubbleEl.hidden = true;
 }
 
 export function syncDynamicSliders({ maxWords = 0, maxSections = 1 } = {}) {
@@ -59,7 +75,10 @@ export function syncDynamicSliders({ maxWords = 0, maxSections = 1 } = {}) {
       const range = $('minWordsRange');
       const valEl = $('wordSliderVal');
       const maxLbl = $('wordMaxLbl');
-      if (range) range.value = String(wordsToSlider(query.minWords, scopeMaxWords));
+      if (range) {
+        range.max = scopeMaxWords <= 20 ? String(scopeMaxWords) : '100';
+        range.value = String(wordsToSlider(query.minWords, scopeMaxWords));
+      }
       if (valEl) valEl.textContent = query.minWords > 0 ? `≥ ${formatCompact(query.minWords)}w` : t('allShort');
       if (maxLbl) maxLbl.textContent = `${formatCompact(scopeMaxWords)}w`;
     }
@@ -185,19 +204,33 @@ export function bindPanel(onChange) {
   $('all').onchange = e => change({ all: e.target.checked });
   for (const key of ['q', 'mode', 'from', 'to', 'color']) $(key).oninput = e => change({ [key]: e.target.value });
 
-  $('minWordsRange')?.addEventListener('input', e => {
+  const wRange = $('minWordsRange');
+  const wBubble = $('wordBubble');
+  wRange?.addEventListener('input', e => {
     const val = sliderToWords(e.target.value, scopeMaxWords);
+    const label = val > 0 ? `≥ ${formatCompact(val)}w` : t('allShort');
     const valEl = $('wordSliderVal');
-    if (valEl) valEl.textContent = val > 0 ? `≥ ${formatCompact(val)}w` : t('allShort');
+    if (valEl) valEl.textContent = label;
+    showBubble(wRange, wBubble, label);
     scheduleRange({ minWords: val });
   });
+  for (const ev of ['pointerup', 'pointercancel', 'change', 'blur']) {
+    wRange?.addEventListener(ev, () => setTimeout(() => hideBubble(wBubble), 320));
+  }
 
-  $('minSecRange')?.addEventListener('input', e => {
+  const sRange = $('minSecRange');
+  const sBubble = $('secBubble');
+  sRange?.addEventListener('input', e => {
     const val = Math.max(1, Number(e.target.value) || 1);
+    const label = val > 1 ? `≥ §${val}` : t('allShort');
     const valEl = $('secSliderVal');
-    if (valEl) valEl.textContent = val > 1 ? `≥ §${val}` : t('allShort');
+    if (valEl) valEl.textContent = label;
+    showBubble(sRange, sBubble, label);
     scheduleRange({ minSections: val });
   });
+  for (const ev of ['pointerup', 'pointercancel', 'change', 'blur']) {
+    sRange?.addEventListener(ev, () => setTimeout(() => hideBubble(sBubble), 320));
+  }
 
   $('modeSeg')?.addEventListener('click', e => {
     const btn = e.target.closest('[data-mode]');
